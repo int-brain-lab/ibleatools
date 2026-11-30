@@ -471,7 +471,12 @@ def _download_volume_file(stem, local_path, label, project, res_um, one, overwri
 
 
 def download_encoding_volume(
-    local_path, label=VOLUMES_LABEL, project=None, res_um=None, one=None, overwrite=False
+    local_path,
+    label=VOLUMES_LABEL,
+    project=None,
+    res_um=None,
+    one=None,
+    overwrite=False,
 ):
     """Download a pre-computed ephys atlas encoding volume from AWS S3.
 
@@ -507,7 +512,12 @@ def download_encoding_volume(
 
 
 def download_edges_volume(
-    local_path, label=VOLUMES_LABEL, project=None, res_um=None, one=None, overwrite=False
+    local_path,
+    label=VOLUMES_LABEL,
+    project=None,
+    res_um=None,
+    one=None,
+    overwrite=False,
 ):
     """Download the ephys edges volume of an encoding volume vintage from AWS S3.
 
