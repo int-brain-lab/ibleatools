@@ -72,7 +72,8 @@ Constants
 __features_version__ : str
     Version of the feature extractor code
 BANDS : dict
-    Frequency bands for spectral analysis
+    Frequency bands for spectral analysis, after Buzsáki & Draguhn (2004),
+    Science 304:1926, doi:10.1126/science.1099745
 FEATURES_LIST : list
     List of available feature types
 
@@ -142,6 +143,12 @@ __features_version__ = (
 
 
 floats = Annotated[pa.Float, pa.Float32]
+# LFP frequency bands in Hz, [low, high]. Nomenclature after Fig. 1B of:
+# Buzsáki G, Draguhn A. Neuronal Oscillations in Cortical Networks. Science.
+# 2004 Jun 25;304(5679):1926–9. doi:10.1126/science.1099745
+# where class centres are spaced by a factor e on a log-frequency axis
+# (delta 1.5-4, theta 4-10, beta 10-30, gamma 30-80 Hz). Alpha (8-12 Hz) is the
+# human EEG rhythm of Berger, not one of the rodent cortical classes of the paper.
 BANDS = {
     "delta": [0, 4],
     "theta": [4, 10],
@@ -2248,7 +2255,6 @@ def denoise_shank(
 
 class _EphysTransformerInterface(
     ABC,
-    sklearn.base.OneToOneFeatureMixin,
     sklearn.base.TransformerMixin,
     sklearn.base.BaseEstimator,
 ):
@@ -2256,15 +2262,12 @@ class _EphysTransformerInterface(
 
     This class provides the interface for transformers that work with
     electrophysiological features, implementing scikit-learn's transformer
-    interface and setting pandas as the default output format.
+    interface on pandas DataFrames (transform returns a DataFrame natively,
+    so no OneToOneFeatureMixin/set_output wrapping is needed).
 
     Note:
         This is an abstract base class that should not be instantiated directly.
     """
-
-    def __init__(self):
-        super().__init__()
-        self.set_output(transform="pandas")
 
     def _get_feature_names(self, X: pd.DataFrame = None) -> List[str]:
         # the features to work with are the intersection of the dataframe columns and the defined schemas
@@ -2291,10 +2294,6 @@ class _EphysTransformerInterface(
 
 
 class EphysTransformer(_EphysTransformerInterface):
-    def __init__(self):
-        super().__init__()
-        self.set_output(transform="pandas")
-
     def fit(self, X: pd.DataFrame = None, y=None):
         self.validate_X(X)
         raw_features_schema = ModelRawFeatures.to_schema()
