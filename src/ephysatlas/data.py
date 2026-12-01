@@ -256,15 +256,9 @@ def get_immediate_labels(bucket, prefix=None, delimiter="/", limit=None):
     return sorted(filtered_children, reverse=True)[:limit]
 
 
-def get_s3(one=None):
-    """The S3 resource and bucket the atlas aggregates are read from.
-
-    Parameters
-    ----------
-    one : one.api.ONE, optional
-        Without it (the default), the public IBL bucket, read anonymously: no account needed.
-        With a logged-in ONE instance, the bucket of its Alyx data repository (for IBL members,
-        the private bucket, which holds releases that are not public).
+def get_s3():
+    """The S3 resource and bucket the atlas aggregates are read from: the public IBL bucket,
+    read anonymously (no account needed).
 
     Returns
     -------
@@ -273,28 +267,26 @@ def get_s3(one=None):
     str
         The bucket name.
     """
-    if one is None:
-        return aws.get_s3_public()
-    return aws.get_s3_from_alyx(alyx=one.alyx)
+    return aws.get_s3_public()
 
 
-def list_available_projects(one=None):
-    """Get the list of available projects (public bucket unless ``one`` is given, see :func:`get_s3`)."""
+def list_available_projects():
+    """Get the list of available projects on the public bucket."""
     _logger.info("Listing available projects.")
-    s3, bucket_name = get_s3(one)
+    s3, bucket_name = get_s3()
     bucket = s3.Bucket(bucket_name)
     return _get_immediate_children(
         bucket, prefix="aggregates/atlas/features/", delimiter="/"
     )
 
 
-def list_available_labels(one=None, project=None, limit=None):
-    """List the feature labels of a project (public bucket unless ``one`` is given, see :func:`get_s3`)."""
+def list_available_labels(project=None, limit=None):
+    """List the feature labels of a project on the public bucket."""
     assert project is not None, (
         "First get list of available projects using list_available_projects()"
     )
     _logger.info(f"Listing available labels for project: {project}")
-    s3, bucket_name = get_s3(one)
+    s3, bucket_name = get_s3()
     bucket = s3.Bucket(bucket_name)
     return get_immediate_labels(
         bucket,
@@ -304,9 +296,9 @@ def list_available_labels(one=None, project=None, limit=None):
     )
 
 
-def get_latest_label(one=None, project=None):
+def get_latest_label(project=None):
     """Get the latest label on AWS S3."""
-    return list_available_labels(one=one, project=project, limit=1)[0]
+    return list_available_labels(project=project, limit=1)[0]
 
 
 def download_tables(
@@ -314,7 +306,6 @@ def download_tables(
     label=FEATURES_LABEL,
     project=None,
     agg_level="agg_full",
-    one=None,
     verify=False,
     overwrite=False,
     extended=False,
@@ -335,7 +326,6 @@ def download_tables(
             For "agg_full": tries f"aggregates/atlas/features/{project}/{label}/{agg_level}" first,
             then falls back to f"aggregates/atlas/features/{project}/{label}" for backward compatibility.
             For other values: uses f"aggregates/atlas/features/{project}/{label}/{agg_level}" directly.
-        one (one.api.ONE, optional): Only to read the private bucket, see :func:`get_s3`.
         verify (bool, optional): Checks the indices and consistency of the dataframes and raises an error if not consistent. Defaults to False.
         overwrite (bool, optional): Force redownloading if file exists. Defaults to False.
         extended (bool, optional): If True, will download also extended datasets, such as cross-correlograms that take up
@@ -367,7 +357,7 @@ def download_tables(
         _logger.info(f"using the locally derived feature release {local_path}")
         return local_path
 
-    s3, bucket_name = get_s3(one)
+    s3, bucket_name = get_s3()
 
     # Download main data with backward compatibility for agg_full
     if agg_level == "agg_full":
@@ -443,11 +433,11 @@ def _list_volume_resolutions(s3, bucket_name, project, label, stem="atlas"):
     return sorted(resolutions)
 
 
-def _download_volume_file(stem, local_path, label, project, res_um, one, overwrite):
+def _download_volume_file(stem, local_path, label, project, res_um, overwrite):
     """Download ``brainwide_ephys_{stem}_{res_um}um.npz`` of a vintage, finest resolution by default."""
     if project is None:
         project = "ea_active"
-    s3, bucket_name = get_s3(one)
+    s3, bucket_name = get_s3()
     if res_um is None:
         resolutions = _list_volume_resolutions(s3, bucket_name, project, label, stem)
         if not resolutions:
@@ -475,7 +465,6 @@ def download_encoding_volume(
     label=VOLUMES_LABEL,
     project=None,
     res_um=None,
-    one=None,
     overwrite=False,
 ):
     """Download a pre-computed ephys atlas encoding volume from AWS S3.
@@ -496,8 +485,6 @@ def download_encoding_volume(
         CCF voxel resolution in µm of the requested volume, e.g. 25 or 50.
         If not specified, automatically picks the finest (smallest) resolution
         available on S3 for this ``project``/``label``.
-    one : one.api.ONE, optional
-        Only to read the private bucket, see :func:`get_s3`.
     overwrite : bool, optional
         Force re-download even if the file already exists. Defaults to False.
 
@@ -506,9 +493,7 @@ def download_encoding_volume(
     Path
         Local path to the downloaded .npz file.
     """
-    return _download_volume_file(
-        "atlas", local_path, label, project, res_um, one, overwrite
-    )
+    return _download_volume_file("atlas", local_path, label, project, res_um, overwrite)
 
 
 def download_edges_volume(
@@ -516,7 +501,6 @@ def download_edges_volume(
     label=VOLUMES_LABEL,
     project=None,
     res_um=None,
-    one=None,
     overwrite=False,
 ):
     """Download the ephys edges volume of an encoding volume vintage from AWS S3.
@@ -536,8 +520,6 @@ def download_edges_volume(
     res_um : int, optional
         CCF voxel resolution in µm. If not specified, picks the finest resolution
         available on S3 for this ``project``/``label``.
-    one : one.api.ONE, optional
-        Only to read the private bucket, see :func:`get_s3`.
     overwrite : bool, optional
         Force re-download even if the file already exists. Defaults to False.
 
@@ -546,9 +528,7 @@ def download_edges_volume(
     Path
         Local path to the downloaded .npz file.
     """
-    return _download_volume_file(
-        "edges", local_path, label, project, res_um, one, overwrite
-    )
+    return _download_volume_file("edges", local_path, label, project, res_um, overwrite)
 
 
 # Alpha columns for the outlier filter; linear only, dB columns would all be flagged (#180).
@@ -720,29 +700,28 @@ def read_features_from_disk(
     return df_features
 
 
-def _project_s3(local_path, project, one):
+def _project_s3(local_path, project):
     """Return (s3, bucket_name, local_project_path) for a project's aggregates, see :func:`get_s3`."""
     local_project_path = Path(local_path) / project
     local_project_path.mkdir(parents=True, exist_ok=True)
-    s3, bucket_name = get_s3(one)
+    s3, bucket_name = get_s3()
     return s3, bucket_name, local_project_path
 
 
 def download_probe_details(
-    local_path, project="ibl_neuropixel_brainwide_01", one=None, overwrite=False
+    local_path, project="ibl_neuropixel_brainwide_01", overwrite=False
 ):
     """Download probe insertion metadata (df_probe_details.pqt) for a project from S3.
 
     Args:
         local_path (Path): Local root; file is placed under local_path/project/.
         project (str): Project name.
-        one (one.api.ONE, optional): Only to read the private bucket, see :func:`get_s3`.
         overwrite (bool): Re-download if file already exists locally.
 
     Returns:
         Path: Path to the downloaded df_probe_details.pqt file.
     """
-    s3, bucket_name, local_project_path = _project_s3(local_path, project, one)
+    s3, bucket_name, local_project_path = _project_s3(local_path, project)
     local_file = local_project_path / "df_probe_details.pqt"
     if overwrite or not local_file.exists():
         s3.Bucket(bucket_name).download_file(
@@ -753,7 +732,7 @@ def download_probe_details(
 
 
 def download_histology_picks(
-    local_path, project="ibl_neuropixel_brainwide_01", one=None, overwrite=False
+    local_path, project="ibl_neuropixel_brainwide_01", overwrite=False
 ):
     """Download the reconstructed histology tracks of a project's insertions from S3.
 
@@ -764,13 +743,12 @@ def download_histology_picks(
     Args:
         local_path (Path): Local root; file is placed under local_path/project/.
         project (str): Project name.
-        one (one.api.ONE, optional): Only to read the private bucket, see :func:`get_s3`.
         overwrite (bool): Re-download if file already exists locally.
 
     Returns:
         Path: Path to ``histology_picks.json``, ``{pid: [[x, y, z], ...] (µm) or None}``.
     """
-    s3, bucket_name, local_project_path = _project_s3(local_path, project, one)
+    s3, bucket_name, local_project_path = _project_s3(local_path, project)
     local_file = local_project_path / "histology_picks.json"
     local_file = aws.s3_download_file(
         f"aggregates/atlas/projects/{project}/histology_picks.json",
@@ -788,7 +766,6 @@ def download_histology_picks(
 def download_cells_features(
     local_path,
     project="ibl_neuropixel_brainwide_01",
-    one=None,
     overwrite=False,
     large_files=False,
     acg3d=False,
@@ -807,7 +784,6 @@ def download_cells_features(
     Args:
         local_path (Path): Local root; files are placed under local_path/project/cells_aggregates/label/.
         project (str): Project name.
-        one (one.api.ONE, optional): Only to read the private bucket, see :func:`get_s3`.
         overwrite (bool): Re-download files that already exist locally.
         large_files (bool): If True, also download waveforms.voltage.npy and waveforms.table.pqt
             (~8 GB). Defaults to False.
@@ -818,7 +794,7 @@ def download_cells_features(
     Returns:
         Path: local_path/project/cells_aggregates/label/ directory.
     """
-    s3, bucket_name, local_project_path = _project_s3(local_path, project, one)
+    s3, bucket_name, local_project_path = _project_s3(local_path, project)
     dest = local_project_path / "cells_aggregates" / label
     dest.mkdir(parents=True, exist_ok=True)
     s3_prefix = f"aggregates/atlas/projects/{project}/cells_aggregates/{label}"
@@ -841,7 +817,6 @@ def download_cells_features(
 def download_project_data(
     local_path,
     project="ibl_neuropixel_brainwide_01",
-    one=None,
     overwrite=False,
     large_files=False,
     acg3d=False,
@@ -854,7 +829,6 @@ def download_project_data(
     Args:
         local_path (Path): Local root; files are placed under local_path/project/.
         project (str): Project name.
-        one (one.api.ONE, optional): Only to read the private bucket, see :func:`get_s3`.
         overwrite (bool): Re-download files that already exist locally.
         large_files (bool): If True, also download the large waveform files (~8 GB). Defaults to False.
         acg3d (bool): If True, also download the 3D ACG files (~3.5 GB). Defaults to False.
@@ -863,11 +837,10 @@ def download_project_data(
     Returns:
         Path: local_path/project directory.
     """
-    download_probe_details(local_path, project=project, one=one, overwrite=overwrite)
+    download_probe_details(local_path, project=project, overwrite=overwrite)
     download_cells_features(
         local_path,
         project=project,
-        one=one,
         overwrite=overwrite,
         large_files=large_files,
         acg3d=acg3d,
@@ -944,7 +917,6 @@ def read_cells_features(path_project, label=CELLS_AGGREGATES_LABEL):
 def download_lfp_features(
     local_path,
     project="ibl_neuropixel_brainwide_01",
-    one=None,
     overwrite=False,
     level="default",
 ):
@@ -961,8 +933,6 @@ def download_lfp_features(
         Local root; file is placed under ``local_path/project/lfp_aggregates/``.
     project : str, optional
         Project name. Defaults to "ibl_neuropixel_brainwide_01".
-    one : one.api.ONE, optional
-        Only to read the private bucket, see :func:`get_s3`.
     overwrite : bool, optional
         Force re-download if the file already exists locally. Defaults to False.
     level : {"small", "default", "fine"}, optional
@@ -978,7 +948,7 @@ def download_lfp_features(
         Local path to the downloaded HDF5 file.
     """
     fname = _lfp_archive_name(level)
-    s3, bucket_name, local_project_path = _project_s3(local_path, project, one)
+    s3, bucket_name, local_project_path = _project_s3(local_path, project)
     dest = local_project_path.joinpath("lfp_aggregates")
     dest.mkdir(parents=True, exist_ok=True)
     local_file = dest.joinpath(fname)

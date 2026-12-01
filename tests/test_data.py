@@ -210,12 +210,10 @@ class TestProjectDataIO(unittest.TestCase):
 
     def test_download_probe_details(self):
         mock_s3 = MagicMock()
-        mock_one = MagicMock()
-        mock_one.alyx = MagicMock()
         with patch("ephysatlas.data.aws") as mock_aws:
-            mock_aws.get_s3_from_alyx.return_value = (mock_s3, "test-bucket")
+            mock_aws.get_s3_public.return_value = (mock_s3, "test-bucket")
             ephysatlas.data.download_probe_details(
-                self.tmp / "dl", project=self.project, one=mock_one
+                self.tmp / "dl", project=self.project
             )
         mock_s3.Bucket.assert_called_once_with("test-bucket")
         mock_s3.Bucket.return_value.download_file.assert_called_once()
@@ -272,22 +270,19 @@ class TestProjectDataIO(unittest.TestCase):
         self.assertTrue(any("waveforms.voltage" in k for k in s3_keys))
 
     def test_download_project_data(self):
-        mock_one = MagicMock()
-        mock_one.alyx = MagicMock()
         with (
             patch("ephysatlas.data.download_probe_details") as mock_pd,
             patch("ephysatlas.data.download_cells_features") as mock_cf,
         ):
             result = ephysatlas.data.download_project_data(
-                self.tmp / "dl", project=self.project, one=mock_one
+                self.tmp / "dl", project=self.project
             )
         mock_pd.assert_called_once_with(
-            self.tmp / "dl", project=self.project, one=mock_one, overwrite=False
+            self.tmp / "dl", project=self.project, overwrite=False
         )
         mock_cf.assert_called_once_with(
             self.tmp / "dl",
             project=self.project,
-            one=mock_one,
             overwrite=False,
             large_files=False,
             acg3d=False,
@@ -332,14 +327,11 @@ class TestProjectDataIO(unittest.TestCase):
         self.assertTrue(str(args[0]).endswith("lf_compressed_v05_a07_default_all.h5"))
         self.assertEqual(kwargs["recording"], "pid123")
 
-    def test_get_s3_public_by_default_private_with_one(self):
-        mock_one = MagicMock()
+    def test_get_s3_is_the_public_bucket(self):
         with patch("ephysatlas.data.aws") as mock_aws:
             ephysatlas.data.get_s3()
-            mock_aws.get_s3_public.assert_called_once_with()
-            mock_aws.get_s3_from_alyx.assert_not_called()
-            ephysatlas.data.get_s3(one=mock_one)
-            mock_aws.get_s3_from_alyx.assert_called_once_with(alyx=mock_one.alyx)
+        mock_aws.get_s3_public.assert_called_once_with()
+        mock_aws.get_s3_from_alyx.assert_not_called()
 
     def test_download_histology_picks(self):
         with patch("ephysatlas.data.aws") as mock_aws:

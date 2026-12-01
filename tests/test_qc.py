@@ -549,7 +549,7 @@ class TestInsertionMice(unittest.TestCase):
                 {"pid": ["a", "b", "c"], "subject": ["m1", "m2", None]}
             ).to_parquet(fresh)
 
-            def download(root, project, one=None, overwrite=False):
+            def download(root, project, overwrite=False):
                 return fresh if overwrite else stale
 
             with mock.patch(
