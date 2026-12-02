@@ -5,19 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
 ### Added
-- `ephysatlas.data.get_s3()`: the bucket the atlas aggregates are read from, the public IBL bucket, read anonymously
-- `ephysatlas.data.download_histology_picks`: the traced probe tracks of a project's insertions (Alyx `xyz_picks`), `projects/{project}/histology_picks.json`
-- `df_probe_details.pqt` has a `subject` column (the mouse), in `ModelProbeDetails`
-- `FEATURES_LABEL` (`2026_W42`) and `VOLUMES_LABEL` (`2026_W46`), the published releases, as the defaults of `download_tables` and of the volume downloads
+- `ephysatlas.data.get_s3()`: the bucket the atlas aggregates are read from, the public IBL bucket, read anonymously (#188, #191)
+- `ephysatlas.data.download_histology_picks`: the traced probe tracks of a project's insertions (Alyx `xyz_picks`), `projects/{project}/histology_picks.json` (#188)
+- `df_probe_details.pqt` has a `subject` column (the mouse), in `ModelProbeDetails` (#188)
+- `FEATURES_LABEL` (`2026_W42`) and `VOLUMES_LABEL` (`2026_W46`), the published releases, as the defaults of `download_tables` and of the volume downloads (#188)
 
 ### Changed
-- **Breaking.** Every download function reads the public S3 bucket without an account and no longer takes `one` (`download_tables`, `download_probe_details`, `download_cells_features`, `download_project_data`, `download_lfp_features`, `download_encoding_volume`, `download_edges_volume`, `list_available_projects`, `list_available_labels`, `get_latest_label`); the private bucket is no longer read. No function creates a `ONE` instance any more (`_project_s3`, `alignment.load_probe`, `spatial_encoder.utils.LoadInsertionData`)
-- `alignment.data.HistologyTraces` reads the published tracks; Alyx is queried only for insertions that are not published, and only with a `one`. `build_probe_confidence_datasets` and the histology bank take `one=None`
-- `unit_level_encoder.prepare_data.prepare_latest_cells_encoder_data` drops `one_base_url` (and the CLI `--one-base-url`)
-- `download_lfp_features` / `read_lfp_features` use the lfpack v05 archives (`lf_compressed_v05_*_all.h5`, 1,099 insertions)
-- `download_tables` defaults to `2026_W42` (was `2024_W50`)
-- `qc.data.insertion_mice` reads the mice from the probe details' `subject` column instead of Alyx; it takes `project` and `data_dir` instead of `cache` and `chunk`
+- **Breaking.** Every download function reads the public S3 bucket without an account and no longer takes `one` (`download_tables`, `download_probe_details`, `download_cells_features`, `download_project_data`, `download_lfp_features`, `download_encoding_volume`, `download_edges_volume`, `list_available_projects`, `list_available_labels`, `get_latest_label`); the private bucket is no longer read. No function creates a `ONE` instance any more (`_project_s3`, `alignment.load_probe`, `spatial_encoder.utils.LoadInsertionData`) (#188, #191)
+- `alignment.data.HistologyTraces` reads the published tracks; Alyx is queried only for insertions that are not published, and only with a `one`. `build_probe_confidence_datasets` and the histology bank take `one=None` (#188)
+- `unit_level_encoder.prepare_data.prepare_latest_cells_encoder_data` drops `one_base_url` (and the CLI `--one-base-url`) (#188, #191)
+- `download_lfp_features` / `read_lfp_features` use the lfpack v05 archives (`lf_compressed_v05_*_all.h5`, 1,099 insertions) (#188)
+- `download_tables` defaults to `2026_W42` (was `2024_W50`) (#188)
+- `qc.data.insertion_mice` reads the mice from the probe details' `subject` column instead of Alyx; it takes `project` and `data_dir` instead of `cache` and `chunk` (#188, #191)
+
+### Fixed
+- `EphysTransformer` and `EphysDenoiser` work with scikit-learn 1.9 (`fit_transform` crashed); the `scikit-learn<1.9` pin is removed (#190)
 
 ## [0.17.1] - 2026-11-27
 
