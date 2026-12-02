@@ -2251,7 +2251,6 @@ def denoise_shank(
 
 class _EphysTransformerInterface(
     ABC,
-    sklearn.base.OneToOneFeatureMixin,
     sklearn.base.TransformerMixin,
     sklearn.base.BaseEstimator,
 ):
@@ -2259,15 +2258,12 @@ class _EphysTransformerInterface(
 
     This class provides the interface for transformers that work with
     electrophysiological features, implementing scikit-learn's transformer
-    interface and setting pandas as the default output format.
+    interface on pandas DataFrames (transform returns a DataFrame natively,
+    so no OneToOneFeatureMixin/set_output wrapping is needed).
 
     Note:
         This is an abstract base class that should not be instantiated directly.
     """
-
-    def __init__(self):
-        super().__init__()
-        self.set_output(transform="pandas")
 
     def _get_feature_names(self, X: pd.DataFrame = None) -> List[str]:
         # the features to work with are the intersection of the dataframe columns and the defined schemas
@@ -2294,10 +2290,6 @@ class _EphysTransformerInterface(
 
 
 class EphysTransformer(_EphysTransformerInterface):
-    def __init__(self):
-        super().__init__()
-        self.set_output(transform="pandas")
-
     def fit(self, X: pd.DataFrame = None, y=None):
         self.validate_X(X)
         raw_features_schema = ModelRawFeatures.to_schema()
