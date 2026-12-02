@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.18.0] - 2026-12-02
+## [1.0.0] - 2026-12-02
 
 ### Added
 - `ephysatlas.data.get_s3()`: the bucket the atlas aggregates are read from, the public IBL bucket, read anonymously (#188, #191)
