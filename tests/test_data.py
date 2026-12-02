@@ -298,9 +298,7 @@ class TestProjectDataIO(unittest.TestCase):
     def test_download_lfp_features(self):
         with patch("ephysatlas.data.aws") as mock_aws:
             mock_aws.get_s3_public.return_value = (MagicMock(), "test-bucket")
-            ephysatlas.data.download_lfp_features(
-                self.tmp / "dl", project=self.project
-            )
+            ephysatlas.data.download_lfp_features(self.tmp / "dl", project=self.project)
         s3_key = mock_aws.s3_download_file.call_args[0][0]
         self.assertEqual(
             s3_key,
@@ -347,7 +345,9 @@ class TestProjectDataIO(unittest.TestCase):
         with patch("ephysatlas.data.aws") as mock_aws:
             mock_aws.get_s3_public.return_value = (MagicMock(), "test-bucket")
             mock_aws.s3_download_file.return_value = Path("histology_picks.json")
-            ephysatlas.data.download_histology_picks(self.tmp / "dl", project=self.project)
+            ephysatlas.data.download_histology_picks(
+                self.tmp / "dl", project=self.project
+            )
             self.assertEqual(
                 mock_aws.s3_download_file.call_args[0][0],
                 f"aggregates/atlas/projects/{self.project}/histology_picks.json",

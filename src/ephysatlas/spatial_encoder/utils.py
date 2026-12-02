@@ -259,7 +259,9 @@ def LoadInsertionData(
     """
 
     print("Loading ephys features")
-    path_data = download_tables(path_data, label=VINTAGE, project=project, agg_level=agg)
+    path_data = download_tables(
+        path_data, label=VINTAGE, project=project, agg_level=agg
+    )
     df_features = read_features_from_disk(path_data, strict=False)
 
     # Pre-allocate containers
