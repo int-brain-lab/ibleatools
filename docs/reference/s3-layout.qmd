@@ -8,10 +8,8 @@ The published IBL electrophysiology atlas data lives in the **public** IBL AWS S
 s3://ibl-brain-wide-map-public/aggregates/atlas/
 ```
 
-The download functions read it anonymously: no account is needed. They take an optional `one`
-argument, a logged-in [`one.api.ONE`](https://int-brain-lab.github.io/ONE/) instance, that
-reads the same layout on the private bucket of IBL members instead
-([`get_s3`](../api/data.get_s3.qmd)), for releases that are not public.
+The download functions read it anonymously ([`get_s3`](../api/data.get_s3.qmd)): no account is
+needed.
 
 The published releases are the defaults of the download functions: features `2026_W42`
 (`FEATURES_LABEL`), encoding volumes `2026_W46` (`VOLUMES_LABEL`) and cells aggregates

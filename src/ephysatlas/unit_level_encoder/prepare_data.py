@@ -750,7 +750,6 @@ def prepare_latest_cells_encoder_data(
     out_dir: Path,
     project: str = PROJECT_DEFAULT,
     download: bool = True,
-    one=None,
     target_channels: int = 20,
     overwrite_multichannel_cache: bool = False,
     waveforms_voltage_path: Path | str | None = None,
@@ -772,10 +771,8 @@ def prepare_latest_cells_encoder_data(
 
     ``exclude_pids``: insertions left out; None leaves out those the automatic QC marks bad for
     their alignment, AP band or waveforms (``ephysatlas.fixtures.pid_qc_filter``; LF problems do
-    not affect the units), an empty list keeps every insertion.
-
-    ``one``: the cells aggregates are downloaded from the public S3 bucket; pass a logged-in
-    ``one.api.ONE`` only to read the private one (see :func:`ephysatlas.data.get_s3`).
+    not affect the units), an empty list keeps every insertion. The cells aggregates are
+    downloaded from the public S3 bucket.
     """
     root_path = Path(root_path).expanduser().resolve()
     out_dir = Path(out_dir).expanduser().resolve()
@@ -794,12 +791,11 @@ def prepare_latest_cells_encoder_data(
         or not (cells_agg_path / "waveforms.table.pqt").exists()
     )
 
-    # Downloads read the public S3 bucket; a logged-in ``one`` reads the private one instead.
+    # Downloads read the public S3 bucket.
     if download and (need_small or need_acg3d or need_stpc):
         ephysatlas.data.download_project_data(
             root_path,
             project=project,
-            one=one,
             acg3d=use_acg3d,
         )
 
@@ -810,7 +806,6 @@ def prepare_latest_cells_encoder_data(
         ephysatlas.data.download_cells_features(
             root_path,
             project=project,
-            one=one,
             large_files=True,
         )
 

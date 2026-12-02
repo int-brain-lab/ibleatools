@@ -101,7 +101,6 @@ def insertion_mice(
     pids,
     project: str = "ibl_neuropixel_brainwide_01",
     data_dir: Optional[Path] = None,
-    one=None,
 ) -> dict:
     """The mouse of each insertion, for the swap test.
 
@@ -116,8 +115,6 @@ def insertion_mice(
         Project of the probe details.
     data_dir : Path, optional
         Local data root, defaults to :func:`default_data_dir`.
-    one : one.api.ONE, optional
-        Only to read the private bucket, see :func:`ephysatlas.data.get_s3`.
 
     Returns
     -------
@@ -127,10 +124,10 @@ def insertion_mice(
     from ephysatlas.data import download_probe_details
 
     root = data_dir or default_data_dir()
-    path = download_probe_details(root, project=project, one=one)
+    path = download_probe_details(root, project=project)
     table = pd.read_parquet(path)
     if "subject" not in table:  # local copy older than the subject column
-        path = download_probe_details(root, project=project, one=one, overwrite=True)
+        path = download_probe_details(root, project=project, overwrite=True)
         table = pd.read_parquet(path)
     table = table[["pid", "subject"]].dropna()
     known = dict(zip(table["pid"].astype(str), table["subject"].astype(str)))

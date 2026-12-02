@@ -44,10 +44,7 @@ FIGURES_PATH = Path.home().joinpath("Documents", "figures")
 
 # %% Download data if not yet available
 if not CELLS_AGG_PATH.joinpath("clusters.table.pqt").exists():
-    from one.api import ONE
-
-    one = ONE(base_url="https://alyx.internationalbrainlab.org", mode="remote")
-    ephysatlas.data.download_cells_features(ROOT_PATH, project=PROJECT, one=one)
+    ephysatlas.data.download_cells_features(ROOT_PATH, project=PROJECT)  # public S3, no account
 
 # %% Load tables and small arrays
 data = ephysatlas.data.read_cells_features(PATH_PROJECT)
