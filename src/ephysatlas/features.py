@@ -2221,7 +2221,9 @@ def denoise_shank(
 
     Note:
         This function uses scikit-image's total variation Chambolle denoising
-        algorithm to smooth the feature values while preserving edges.
+        algorithm to smooth the feature values while preserving edges. When the
+        weight is 0 (more than half of the grid exactly 0), the feature is only
+        interpolated, not denoised.
     """
     isvalid = ~np.isnan(feature)
     if (
@@ -2240,8 +2242,12 @@ def denoise_shank(
     feature_image[np.isnan(feature_image)] = feature_image_nearest[
         np.isnan(feature_image)
     ]
-    feature_image_dn = skimage.restoration.denoise_tv_chambolle(
-        feature_image, weight=np.median(np.abs(feature_image)) * fac
+    weight = np.median(np.abs(feature_image)) * fac
+    # TV denoising with weight 0 leaves the image unchanged
+    feature_image_dn = (
+        skimage.restoration.denoise_tv_chambolle(feature_image, weight=weight)
+        if weight > 0
+        else feature_image
     )
     denoised_feature = scipy.interpolate.RegularGridInterpolator(
         xyu, feature_image_dn.T, bounds_error=False
