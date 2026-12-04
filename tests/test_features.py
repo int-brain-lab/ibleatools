@@ -426,3 +426,14 @@ class TestTransformDenoiseFeatures(unittest.TestCase):
             df_denoised.loc[:, columns_set].mean().values,
             atol=1e-5,
         )
+
+    def test_denoise_shank_zero_weight(self):
+        # When TV weight, is 0 and the feature must come back unchanged.
+        # The non-zero channels are one block at the top of the probe, so the grid
+        # points between the zero channels are 0 too; their values are arbitrary.
+        h = neuropixel.trace_header(version=1)
+        xy = np.c_[h["x"], h["y"]]
+        feature = np.zeros(xy.shape[0])
+        feature[300:] = np.random.default_rng(0).normal(size=xy.shape[0] - 300)
+        denoised = ephysatlas.features.denoise_shank(feature, xy)
+        np.testing.assert_allclose(denoised, feature, rtol=0, atol=1e-12)
