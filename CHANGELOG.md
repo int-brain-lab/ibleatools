@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `features.denoise_shank` returned NaN when more than half of the grid was 0 (TV weight 0); it now skips the denoising in that case (#193)
+
 ## [1.0.0] - 2026-12-02
 
 ### Added
