@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
-- `features.denoise_shank` returned NaN on every channel when the TV weight, the median of |feature| over the interpolated grid, was 0, which happens when more than half of the grid is exactly 0. The feature is now interpolated but not denoised in that case. This made `peak_time_secs` NaN in 5 of 520 Petersen recordings, which then lost their waveform-shape columns when denoised one recording at a time
+- `features.denoise_shank` returned NaN when more than half of the grid was 0 (TV weight 0); it now skips the denoising in that case (#193)
 
 ## [1.0.0] - 2026-12-02
 
