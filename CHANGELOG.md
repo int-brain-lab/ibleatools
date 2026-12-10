@@ -3,7 +3,11 @@
 This file documents the changes to the features for supported feature versions.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-10
+
+### Added
+- `LICENSE` file (MIT, as declared in `pyproject.toml`)
+- The README lists the four published models, including `ea-encoder-unit` and `ea-decoder-channel-transformer`
 
 ### Fixed
 - `features.denoise_shank` returned NaN when more than half of the grid was 0 (TV weight 0); it now skips the denoising in that case (#193)

@@ -22,11 +22,13 @@ The site is a [Quarto](https://quarto.org/) website built from `docs/`; see
 
 ## Published models
 
-Both are public Hugging Face repositories — no account or token needed — and load through
-the single [`load_pretrained`](https://int-brain-lab.github.io/ibleatools/api/load_pretrained.html) entry point:
+All are public Hugging Face repositories — no account or token needed — tagged `0.0.1`, and load
+through the single [`load_pretrained`](https://int-brain-lab.github.io/ibleatools/api/load_pretrained.html) entry point:
 
 - [`int-brain-lab/ea-decoder-channel-xgboost`](https://huggingface.co/int-brain-lab/ea-decoder-channel-xgboost) — brain region per channel, from features
+- [`int-brain-lab/ea-decoder-channel-transformer`](https://huggingface.co/int-brain-lab/ea-decoder-channel-transformer) — brain region per channel, from a whole probe's features
 - [`int-brain-lab/ea-encoder-channel`](https://huggingface.co/int-brain-lab/ea-encoder-channel) — features per channel, from position
+- [`int-brain-lab/ea-encoder-unit`](https://huggingface.co/int-brain-lab/ea-encoder-unit) — unit phenotypes and cell-type composition, from position
 
 ```python
 from ephysatlas import load_pretrained
@@ -63,3 +65,7 @@ pip install -e .
 ## Contributing
 
 Please see our [Contributing Guide](CONTRIBUTING.md) for details on how to contribute to this project.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
