@@ -5,9 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-11
+
 ### Changed
-- **Breaking.** `df_probe_details.pqt` is versioned with the cells aggregates: `download_probe_details` and `read_probe_details` take `label` and read `projects/{project}/cells_aggregates/{label}/df_probe_details.pqt`, on S3 and locally. The unversioned `projects/{project}/df_probe_details.pqt` was moved to `cells_aggregates/2026_W42/`. `download_project_data` passes its `label` to both, and `qc.data.insertion_mice` takes `label`
-- The defaults move to the `2026_W50` release, whose units sit on their channels and whose insertions are the same for features and units (1,049): `FEATURES_LABEL`, `CELLS_AGGREGATES_LABEL` and `VOLUMES_LABEL` are `2026_W50`, and the published models default to `1.0.0`, trained on it (`models.DECODER_VERSIONS`, `alignment.models`, `unit_level_encoder.config`)
+- **Breaking.** `df_probe_details.pqt` is versioned with the cells aggregates: `download_probe_details` and `read_probe_details` take `label` and read `projects/{project}/cells_aggregates/{label}/df_probe_details.pqt`, on S3 and locally. The unversioned `projects/{project}/df_probe_details.pqt` was moved to `cells_aggregates/2026_W42/`. `download_project_data` passes its `label` to both, and `qc.data.insertion_mice` takes `label` (#195)
+- The defaults move to the `2026_W50` release, whose units sit on their channels and whose insertions are the same for features and units (1,049): `FEATURES_LABEL`, `CELLS_AGGREGATES_LABEL` and `VOLUMES_LABEL` are `2026_W50`, and the published models default to `1.0.0`, trained on it (`models.DECODER_VERSIONS`, `alignment.models`, `unit_level_encoder.config`) (#195)
 
 ## [1.0.1] - 2026-12-10
 
