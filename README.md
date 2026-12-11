@@ -22,7 +22,7 @@ The site is a [Quarto](https://quarto.org/) website built from `docs/`; see
 
 ## Published models
 
-All are public Hugging Face repositories — no account or token needed — tagged `0.0.1`, and load
+All are public Hugging Face repositories — no account or token needed — tagged `1.0.0`, and load
 through the single [`load_pretrained`](https://int-brain-lab.github.io/ibleatools/api/load_pretrained.html) entry point:
 
 - [`int-brain-lab/ea-decoder-channel-xgboost`](https://huggingface.co/int-brain-lab/ea-decoder-channel-xgboost) — brain region per channel, from features
@@ -33,7 +33,7 @@ through the single [`load_pretrained`](https://int-brain-lab.github.io/ibleatool
 ```python
 from ephysatlas import load_pretrained
 
-model = load_pretrained("int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1")
+model = load_pretrained("int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0")
 model.selftest()
 out = model.predict(df_features)
 ```

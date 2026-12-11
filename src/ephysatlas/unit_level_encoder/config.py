@@ -21,7 +21,7 @@ DEFAULT_RESULTS_DIR = _default_dir("EPHYS_ATLAS_RESULTS_DIR", "results")
 UNIT_MODEL_REPO_ID = "int-brain-lab/ea-encoder-unit"
 # Hub tag (version) of the released unit-level model. Its units are the cells aggregates of
 # ``ephysatlas.data.CELLS_AGGREGATES_LABEL``.
-UNIT_MODEL_REVISION = "0.0.1"
+UNIT_MODEL_REVISION = "1.0.0"
 CHANNEL_MODEL_REPO_ID = "int-brain-lab/ea-encoder-channel"
 
 # Paths are runtime settings, not part of the scientific configuration saved with a release.
@@ -38,7 +38,7 @@ class Config:
     # MERFISH/AGEA context volumes and the authoritative probe split, and its Hub tag (model
     # version; ignored for a local release directory).
     channel_model: str = CHANNEL_MODEL_REPO_ID
-    channel_model_revision: str = "0.0.1"
+    channel_model_revision: str = "1.0.0"
 
     # Raw IBL downloads (cells aggregates) go under data_dir; the prepared unit arrays under
     # prepared_data_dir; training checkpoints under model_dir; diagnostics under output_dir.

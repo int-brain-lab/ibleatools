@@ -3,7 +3,7 @@
 One function serves every model family:
 
     >>> from ephysatlas import load_pretrained
-    >>> model = load_pretrained("int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1")
+    >>> model = load_pretrained("int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0")
     >>> out = model.predict(df_features)
 
 :func:`load_pretrained` resolves the id to a local directory, reads the publication manifest
@@ -24,8 +24,8 @@ logger = logging.getLogger(__name__)
 # Hugging Face repo id: the release the alignment GUI loads unless another is chosen. The feature
 # release a model was trained on is the ``data_vintage`` of its manifest.
 DECODER_VERSIONS = {
-    "int-brain-lab/ea-decoder-channel-xgboost": "0.0.1",
-    "int-brain-lab/ea-decoder-channel-transformer": "0.0.1",
+    "int-brain-lab/ea-decoder-channel-xgboost": "1.0.0",
+    "int-brain-lab/ea-decoder-channel-transformer": "1.0.0",
 }
 
 

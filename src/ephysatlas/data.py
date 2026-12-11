@@ -22,9 +22,9 @@ CLUSTERS_ATTRIBUTES = ["channels", "depths", "metrics"]
 EXTRACT_RADIUS_UM = 200  # for localisation , the default extraction radius in um
 
 # Published releases, each a ``year_Www`` folder on the public bucket (``aws.S3_BUCKET_IBL``).
-FEATURES_LABEL = "2026_W42"  # features/{project}/{label}/
-VOLUMES_LABEL = "2026_W46"  # encoding_volumes/{project}/{label}/
-CELLS_AGGREGATES_LABEL = "2026_W42"  # projects/{project}/cells_aggregates/{label}/
+FEATURES_LABEL = "2026_W50"  # features/{project}/{label}/
+VOLUMES_LABEL = "2026_W50"  # encoding_volumes/{project}/{label}/
+CELLS_AGGREGATES_LABEL = "2026_W50"  # projects/{project}/cells_aggregates/{label}/
 
 # Files in cells_aggregates/{label}/ that are always downloaded (standard set, ~1 GB)
 _CELLS_AGGREGATES_FILES = [
@@ -478,7 +478,7 @@ def download_encoding_volume(
     local_path : Path
         Local directory where the file will be saved.
     label : str, optional
-        Vintage label, e.g. "2026_W46". Defaults to "2026_W46".
+        Vintage label, e.g. "2026_W50". Defaults to ``VOLUMES_LABEL``.
     project : str, optional
         Project name. Defaults to "ea_active".
     res_um : int, optional
@@ -514,7 +514,7 @@ def download_edges_volume(
     local_path : Path
         Local directory where the file will be saved.
     label : str, optional
-        Vintage label, e.g. "2026_W46". Defaults to "2026_W46".
+        Vintage label, e.g. "2026_W50". Defaults to ``VOLUMES_LABEL``.
     project : str, optional
         Project name. Defaults to "ea_active".
     res_um : int, optional

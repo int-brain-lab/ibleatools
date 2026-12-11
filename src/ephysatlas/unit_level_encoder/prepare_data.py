@@ -760,7 +760,7 @@ def prepare_latest_cells_encoder_data(
     use_stpc: bool = True,
     stpc_window_ms: float = 80.0,
     channel_model: str | Path = CHANNEL_MODEL_REPO_ID,
-    channel_model_revision: str = "0.0.1",
+    channel_model_revision: str = "1.0.0",
     n_cell_pcs: int = 50,
     n_gene_pcs: int = 50,
     mirror_x_to_single_hemisphere: bool = True,
@@ -1402,7 +1402,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--channel-model-revision",
         type=str,
-        default="0.0.1",
+        default="1.0.0",
         help="Hub tag (model version) of --channel-model; ignored for a local directory",
     )
     parser.add_argument("--n-cell-pcs", type=int, default=50)
