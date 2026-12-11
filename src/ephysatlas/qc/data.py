@@ -131,7 +131,9 @@ def insertion_mice(
     path = download_probe_details(root, project=project, label=label)
     table = pd.read_parquet(path)
     if "subject" not in table:  # local copy older than the subject column
-        path = download_probe_details(root, project=project, overwrite=True, label=label)
+        path = download_probe_details(
+            root, project=project, overwrite=True, label=label
+        )
         table = pd.read_parquet(path)
     table = table[["pid", "subject"]].dropna()
     known = dict(zip(table["pid"].astype(str), table["subject"].astype(str)))

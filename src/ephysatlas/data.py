@@ -848,7 +848,9 @@ def download_project_data(
     Returns:
         Path: local_path/project directory.
     """
-    download_probe_details(local_path, project=project, overwrite=overwrite, label=label)
+    download_probe_details(
+        local_path, project=project, overwrite=overwrite, label=label
+    )
     download_cells_features(
         local_path,
         project=project,
@@ -873,7 +875,9 @@ def read_probe_details(path_project, strict=True, label=CELLS_AGGREGATES_LABEL):
     """
     import ephysatlas.features
 
-    df = pd.read_parquet(Path(path_project).joinpath("cells_aggregates", label, "df_probe_details.pqt"))
+    df = pd.read_parquet(
+        Path(path_project).joinpath("cells_aggregates", label, "df_probe_details.pqt")
+    )
     if strict:
         df = pd.DataFrame(ephysatlas.features.ModelProbeDetails.validate(df))
     return df

@@ -138,7 +138,9 @@ class TestProjectDataIO(unittest.TestCase):
         self.project_path.mkdir(parents=True, exist_ok=True)
         _make_cluster_aggregates(self.project_path)
         self.probe_details_path = self.project_path.joinpath(
-            "cells_aggregates", ephysatlas.data.CELLS_AGGREGATES_LABEL, "df_probe_details.pqt"
+            "cells_aggregates",
+            ephysatlas.data.CELLS_AGGREGATES_LABEL,
+            "df_probe_details.pqt",
         )
         self.probe_details_path.parent.mkdir(parents=True, exist_ok=True)
         _make_probe_details().to_parquet(self.probe_details_path)
@@ -224,8 +226,14 @@ class TestProjectDataIO(unittest.TestCase):
         args = mock_s3.Bucket.return_value.download_file.call_args[0]
         label = ephysatlas.data.CELLS_AGGREGATES_LABEL
         # versioned with the cells aggregates, on S3 and locally
-        self.assertTrue(args[0].endswith(f"cells_aggregates/{label}/df_probe_details.pqt"))
-        self.assertTrue(args[1].endswith(str(Path("cells_aggregates", label, "df_probe_details.pqt"))))
+        self.assertTrue(
+            args[0].endswith(f"cells_aggregates/{label}/df_probe_details.pqt")
+        )
+        self.assertTrue(
+            args[1].endswith(
+                str(Path("cells_aggregates", label, "df_probe_details.pqt"))
+            )
+        )
 
     def test_download_cells_features(self):
         with patch("ephysatlas.data.aws") as mock_aws:
