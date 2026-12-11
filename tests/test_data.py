@@ -136,8 +136,14 @@ class TestProjectDataIO(unittest.TestCase):
         self.project = "test_project"
         self.project_path = self.tmp / self.project
         self.project_path.mkdir(parents=True, exist_ok=True)
-        _make_probe_details().to_parquet(self.project_path / "df_probe_details.pqt")
         _make_cluster_aggregates(self.project_path)
+        self.probe_details_path = self.project_path.joinpath(
+            "cells_aggregates",
+            ephysatlas.data.CELLS_AGGREGATES_LABEL,
+            "df_probe_details.pqt",
+        )
+        self.probe_details_path.parent.mkdir(parents=True, exist_ok=True)
+        _make_probe_details().to_parquet(self.probe_details_path)
 
     def tearDown(self):
         self._tmpdir.cleanup()
@@ -154,7 +160,7 @@ class TestProjectDataIO(unittest.TestCase):
         # so strict validation may not require their presence.
         df = _make_probe_details()
         legacy = df.drop(columns=["probe_model", "referencing_scheme"])
-        legacy.to_parquet(self.project_path / "df_probe_details.pqt")
+        legacy.to_parquet(self.probe_details_path)
         out = ephysatlas.data.read_probe_details(self.project_path, strict=True)
         self.assertNotIn("probe_model", out.columns)
         self.assertEqual(out.shape[0], 3)
@@ -218,8 +224,16 @@ class TestProjectDataIO(unittest.TestCase):
         mock_s3.Bucket.assert_called_once_with("test-bucket")
         mock_s3.Bucket.return_value.download_file.assert_called_once()
         args = mock_s3.Bucket.return_value.download_file.call_args[0]
-        self.assertIn("df_probe_details.pqt", args[0])  # S3 key
-        self.assertIn("df_probe_details.pqt", args[1])  # local path
+        label = ephysatlas.data.CELLS_AGGREGATES_LABEL
+        # versioned with the cells aggregates, on S3 and locally
+        self.assertTrue(
+            args[0].endswith(f"cells_aggregates/{label}/df_probe_details.pqt")
+        )
+        self.assertTrue(
+            args[1].endswith(
+                str(Path("cells_aggregates", label, "df_probe_details.pqt"))
+            )
+        )
 
     def test_download_cells_features(self):
         with patch("ephysatlas.data.aws") as mock_aws:
@@ -278,7 +292,10 @@ class TestProjectDataIO(unittest.TestCase):
                 self.tmp / "dl", project=self.project
             )
         mock_pd.assert_called_once_with(
-            self.tmp / "dl", project=self.project, overwrite=False
+            self.tmp / "dl",
+            project=self.project,
+            overwrite=False,
+            label=ephysatlas.data.CELLS_AGGREGATES_LABEL,
         )
         mock_cf.assert_called_once_with(
             self.tmp / "dl",
