@@ -101,6 +101,7 @@ def insertion_mice(
     pids,
     project: str = "ibl_neuropixel_brainwide_01",
     data_dir: Optional[Path] = None,
+    label: Optional[str] = None,
 ) -> dict:
     """The mouse of each insertion, for the swap test.
 
@@ -115,19 +116,22 @@ def insertion_mice(
         Project of the probe details.
     data_dir : Path, optional
         Local data root, defaults to :func:`default_data_dir`.
+    label : str, optional
+        Release of the probe details, defaults to ``ephysatlas.data.CELLS_AGGREGATES_LABEL``.
 
     Returns
     -------
     dict
         ``{pid: subject}``; insertions missing from the probe details are left out.
     """
-    from ephysatlas.data import download_probe_details
+    from ephysatlas.data import CELLS_AGGREGATES_LABEL, download_probe_details
 
     root = data_dir or default_data_dir()
-    path = download_probe_details(root, project=project)
+    label = label or CELLS_AGGREGATES_LABEL
+    path = download_probe_details(root, project=project, label=label)
     table = pd.read_parquet(path)
     if "subject" not in table:  # local copy older than the subject column
-        path = download_probe_details(root, project=project, overwrite=True)
+        path = download_probe_details(root, project=project, overwrite=True, label=label)
         table = pd.read_parquet(path)
     table = table[["pid", "subject"]].dropna()
     known = dict(zip(table["pid"].astype(str), table["subject"].astype(str)))

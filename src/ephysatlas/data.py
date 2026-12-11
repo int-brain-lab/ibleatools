@@ -709,23 +709,33 @@ def _project_s3(local_path, project):
 
 
 def download_probe_details(
-    local_path, project="ibl_neuropixel_brainwide_01", overwrite=False
+    local_path,
+    project="ibl_neuropixel_brainwide_01",
+    overwrite=False,
+    label=CELLS_AGGREGATES_LABEL,
 ):
-    """Download probe insertion metadata (df_probe_details.pqt) for a project from S3.
+    """Download the probe insertion metadata (df_probe_details.pqt) of a release from S3.
+
+    The file is versioned with the cells aggregates, in ``cells_aggregates/{label}/``: it lists
+    the insertions of that release, with the source of their channel positions (``histology``).
 
     Args:
-        local_path (Path): Local root; file is placed under local_path/project/.
+        local_path (Path): Local root; the file is placed under
+            local_path/project/cells_aggregates/label/.
         project (str): Project name.
         overwrite (bool): Re-download if file already exists locally.
+        label (str): Release version, a ``year_Www`` folder, e.g. "2026_W42".
 
     Returns:
         Path: Path to the downloaded df_probe_details.pqt file.
     """
     s3, bucket_name, local_project_path = _project_s3(local_path, project)
-    local_file = local_project_path / "df_probe_details.pqt"
+    local_dir = local_project_path.joinpath("cells_aggregates", label)
+    local_dir.mkdir(parents=True, exist_ok=True)
+    local_file = local_dir.joinpath("df_probe_details.pqt")
     if overwrite or not local_file.exists():
         s3.Bucket(bucket_name).download_file(
-            f"aggregates/atlas/projects/{project}/df_probe_details.pqt",
+            f"aggregates/atlas/projects/{project}/cells_aggregates/{label}/df_probe_details.pqt",
             str(local_file),
         )
     return local_file
@@ -832,12 +842,13 @@ def download_project_data(
         overwrite (bool): Re-download files that already exist locally.
         large_files (bool): If True, also download the large waveform files (~8 GB). Defaults to False.
         acg3d (bool): If True, also download the 3D ACG files (~3.5 GB). Defaults to False.
-        label (str): Cells aggregates release version, a ``year_Www`` folder.
+        label (str): Release version, a ``year_Www`` folder, for both the probe details and the
+            cells aggregates.
 
     Returns:
         Path: local_path/project directory.
     """
-    download_probe_details(local_path, project=project, overwrite=overwrite)
+    download_probe_details(local_path, project=project, overwrite=overwrite, label=label)
     download_cells_features(
         local_path,
         project=project,
@@ -849,19 +860,20 @@ def download_project_data(
     return Path(local_path) / project
 
 
-def read_probe_details(path_project, strict=True):
-    """Read probe insertion metadata from disk.
+def read_probe_details(path_project, strict=True, label=CELLS_AGGREGATES_LABEL):
+    """Read the probe insertion metadata of a release from disk.
 
     Args:
-        path_project (Path): Path to the project folder (containing df_probe_details.pqt).
+        path_project (Path): Path to the project folder (parent of cells_aggregates/).
         strict (bool): Validate against ModelProbeDetails schema if True.
+        label (str): Release version, a ``year_Www`` folder of cells_aggregates/.
 
     Returns:
         pd.DataFrame: One row per probe insertion.
     """
     import ephysatlas.features
 
-    df = pd.read_parquet(Path(path_project) / "df_probe_details.pqt")
+    df = pd.read_parquet(Path(path_project).joinpath("cells_aggregates", label, "df_probe_details.pqt"))
     if strict:
         df = pd.DataFrame(ephysatlas.features.ModelProbeDetails.validate(df))
     return df
