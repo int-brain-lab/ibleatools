@@ -33,7 +33,7 @@ print(len(encoder.features))            # 43 predicted features
 ```
 
 `1.0.0` is trained on the `2026_W50` features, whose channel positions follow the Alyx
-alignments, with the insertion split of `0.0.1`. It
+alignments. It
 predicts the 43 features of the denoised table, spike-shape columns included, with the
 first-difference CSD columns named `*_bpr`.
 
@@ -169,7 +169,7 @@ encoder.preprocessing_stats()    # standardisation, and the per-feature clipping
 encoder.load_confidence_model()  # the probe-confidence model, in eval() mode
 ```
 
-For `1.0.0`, as for `0.0.1`, the split is 663 / 97 / 196 insertions, plus 93 the QC marks bad.
+For `1.0.0` the split is 663 / 97 / 196 insertions, plus 93 the QC marks bad.
 The neighbour bank holds 254,592 training channels: positions mirrored to the left
 hemisphere, features clipped and standardised exactly as the model saw them.
 

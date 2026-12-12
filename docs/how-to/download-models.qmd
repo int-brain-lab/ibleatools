@@ -61,7 +61,7 @@ WARNING  no revision pinned for int-brain-lab/ea-decoder-channel-xgboost: using 
          is published. Pass revision='<tag>' for a reproducible result.
 ```
 
-Every model is tagged by its **version** (`0.0.1`, `1.0.0`, ...), its manifest's
+Every model is tagged by its **version** (`1.0.0`, `1.1.0`, ...), its manifest's
 `model_version`. The manifest's `data_vintage` records the feature release the model was
 trained on, a `YYYY_Www` week label. A region decoder and its features must come from the same
 vintage; see [core concepts](../explanation/concepts.qmd). An encoder's `predict` takes only
