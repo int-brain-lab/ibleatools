@@ -8,7 +8,7 @@ Usage::
 
     # from the Hub
     python examples/inference_region_classifier_public.py \\
-        --model int-brain-lab/ea-decoder-channel-xgboost --revision 0.0.1
+        --model int-brain-lab/ea-decoder-channel-xgboost --revision 1.0.0
 
     # from a local packaged directory
     python examples/inference_region_classifier_public.py --model /path/to/model_dir
