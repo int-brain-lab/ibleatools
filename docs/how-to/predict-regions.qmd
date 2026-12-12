@@ -101,18 +101,17 @@ print(out[["predicted_acronym", "prediction_probability", "seed_agreement"]].hea
 `out` is indexed like `df`, one row per channel. Channels with any non-finite feature are
 dropped with a warning, so `out` can have fewer rows than `df`.
 
-A real run on one probe of `ea_active/2026_W42` (`00a824c0-e060-495f-9ebc-79c82fef4c67`,
+A real run on one probe of `ea_active/2026_W50` (`00a824c0-e060-495f-9ebc-79c82fef4c67`,
 384 channels, all returned):
 
 ```text
 predicted_acronym
-MB            201
-Isocortex     128
-void           29
-void_fluid     19
-HPF             7
+MB            196
+Isocortex     119
+void           40
+HPF            29
 
-mean prob 0.816   mean seed_agreement 0.902
+mean prob 0.816   mean seed_agreement 0.948
 ```
 
 To try it with no data of your own, use the example the model ships, 768 channels from two
