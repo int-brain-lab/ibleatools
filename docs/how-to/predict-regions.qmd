@@ -57,7 +57,7 @@ KeyError: "1 column(s) required by this model are missing from the input DataFra
 ['outside']. Expected the features plus the 'axial_um' position column."
 ```
 
-This holds for the published `ea_active/2026_W42` aggregate and for a table computed
+This holds for the published `ea_active/2026_W50` aggregate and for a table computed
 locally with [`compute_denoised_features`](compute-features-spikeglx.qmd#compute-features).
 
 There are three ways to get a complete table. For a downloaded vintage, the simplest is the
@@ -68,7 +68,7 @@ from pathlib import Path
 
 import pandas as pd
 
-path_features = Path("/data/features/ea_active/2026_W42/agg_full")   # from download_tables
+path_features = Path("/data/features/ea_active/2026_W50/agg_full")   # from download_tables
 
 df = pd.read_parquet(path_features / "df_all_cols_merged.pqt")
 ```
@@ -101,18 +101,17 @@ print(out[["predicted_acronym", "prediction_probability", "seed_agreement"]].hea
 `out` is indexed like `df`, one row per channel. Channels with any non-finite feature are
 dropped with a warning, so `out` can have fewer rows than `df`.
 
-A real run on one probe of `ea_active/2026_W42` (`00a824c0-e060-495f-9ebc-79c82fef4c67`,
+A real run on one probe of `ea_active/2026_W50` (`00a824c0-e060-495f-9ebc-79c82fef4c67`,
 384 channels, all returned):
 
 ```text
 predicted_acronym
-MB            201
-Isocortex     128
-void           29
-void_fluid     19
-HPF             7
+MB            196
+Isocortex     119
+void           40
+HPF            29
 
-mean prob 0.816   mean seed_agreement 0.902
+mean prob 0.816   mean seed_agreement 0.948
 ```
 
 To try it with no data of your own, use the example the model ships, 768 channels from two
@@ -136,7 +135,7 @@ out = transformer.predict(pd.read_parquet(sample))
 The XGBoost decoder returns the same columns, averaged over its fold models, with
 `fold_agreement` in place of `seed_agreement`.
 
-Both `2026_W42` decoders predict the same 13 **Cosmos**-level classes:
+Both `1.0.0` decoders predict the same 13 **Cosmos**-level classes:
 
 ```python
 print(transformer.config["class_acronyms"])
@@ -194,7 +193,7 @@ xgb = load_pretrained(
 )
 
 print(len(xgb.inputs["features"]))   # 48
-print(xgb.config["accuracy"])        # 0.6124
+print(xgb.config["accuracy"])        # 0.5994
 
 out_xgb = xgb.predict(df)
 print(out_xgb[["predicted_acronym", "prediction_probability", "fold_agreement"]].head())
@@ -210,20 +209,20 @@ What differs from the ProbeTransformer:
   channels, so the agreement column is **`fold_agreement`**.
 - It can denoise raw aggregated features inside `predict` (below).
 
-On the same probe (352 of 384 channels pass the confidence filter above):
+On the same probe (361 of 384 channels pass the confidence filter above):
 
 ```text
 predicted_acronym
-MB            197
-Isocortex     138
+MB            199
+Isocortex     135
 void           28
-HPF            13
-void_fluid      8
+HPF            17
+void_fluid      5
 
-mean prob 0.779   mean fold_agreement 0.930
+mean prob 0.759   mean fold_agreement 0.935
 ```
 
-Its manifest records a held-out accuracy of 0.61 across the 13 classes. The accuracy is not
+Its manifest records a held-out accuracy of 0.60 across the 13 classes. The accuracy is not
 the same for every region. The confusion matrix shows which regions are reliable and what
 the others are mistaken for:
 
@@ -355,11 +354,11 @@ comparison with histology.
 ## Troubleshooting
 
 **`KeyError` listing feature columns** — your table is missing those columns. Usually a
-feature family you did not compute; the `2026_W42` decoders need all four (`lf`, `csd`,
+feature family you did not compute; the `1.0.0` decoders need all four (`lf`, `csd`,
 `ap`, `waveforms`), and `waveforms` needs the `[full]` extra. A list of
 `peak_val`, `trough_val`, `peak_time_secs` and friends means the opposite mismatch: an
 older model on a table from `ephysatlas` 0.9.0 or later, which no longer has those
-columns. Use the `2026_W42` model. A list of `*_bpr` columns means a table computed
+columns. Use the `1.0.0` model. A list of `*_bpr` columns means a table computed
 before `ephysatlas` 0.10.0, whose first-difference columns are `*_csd_diff1`; recompute
 the features.
 

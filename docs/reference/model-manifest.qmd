@@ -17,7 +17,7 @@ ibleatools only ever **reads** this file:
 
 ```python
 model = load_pretrained(
-    "int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1"
+    "int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0"
 )
 print(model.index)   # the parsed manifest
 ```
@@ -28,7 +28,7 @@ Every manifest, regardless of family, carries these.
 
 | key | type | meaning |
 |---|---|---|
-| `model_id` | str | Human-readable release id, e.g. `2026_W42_Cosmos_flimsy-thistle-cat` |
+| `model_id` | str | Human-readable release id, e.g. `2026_W50_Cosmos_immense-celadon-kestrel` |
 | `task` | str | What the model does: `region-classification`, `spatial-encoding`, `unit-encoding`, … |
 | `model_class` | str | **The dispatch key.** Selects the wrapper class |
 | `model_version` | str | The model version, `X.Y.Z`: the Hub tag it is published under |
@@ -62,18 +62,18 @@ of loading partially.
 ### `environment`
 
 The versions the model was trained with. This is the reference to compare against when
-[`selftest`](../how-to/download-models.qmd) fails. The region decoder `0.0.1`:
+[`selftest`](../how-to/download-models.qmd) fails. The region decoder `1.0.0`:
 
 ```json
 {
-  "python": "3.12.12",
+  "python": "3.13.4",
   "xgboost": "3.4.1",
-  "scikit_learn": "1.8.0",
-  "numpy": "2.5.4",
+  "scikit_learn": "1.7.2",
+  "numpy": "2.3.5",
   "pandas": "2.3.3",
-  "torch": "2.14.1",
-  "ephysatlas": "0.9.0",
-  "iblatlas": "1.3.0"
+  "torch": "2.13.0",
+  "ephysatlas": "1.1.0",
+  "iblatlas": "1.3.1"
 }
 ```
 
@@ -83,11 +83,11 @@ The versions the model was trained with. This is the reference to compare agains
 
 ```json
 {
-  "model_id": "2026_W42_Cosmos_flimsy-thistle-cat",
+  "model_id": "2026_W50_Cosmos_immense-celadon-kestrel",
   "task": "region-classification",
   "model_class": "xgboost.sklearn.XGBClassifier",
-  "model_version": "0.0.1",
-  "data_vintage": "2026_W42",
+  "model_version": "1.0.0",
+  "data_vintage": "2026_W50",
   "granularity": "channel",
   "method": "xgboost",
   "artifacts": {
@@ -122,7 +122,7 @@ The versions the model was trained with. This is the reference to compare agains
 | `artifacts.folds` | Fold subdirectories under `folds/`, averaged by `estimator="ensemble"` |
 | `artifacts.split` | The insertion split used in training |
 | `inputs.table` | Which published table the features must come from — **the denoised one** |
-| `inputs.features` | The required columns, **in order** (48 for `2026_W42`) |
+| `inputs.features` | The required columns, **in order** (48 for `1.0.0`) |
 | `config.classes` | Allen structure ids, index-aligned with `class_acronyms` |
 | `config.region_map` | Region ontology of the classes, e.g. `Cosmos` |
 | `config.accuracy` | Held-out accuracy at training time |
@@ -141,8 +141,8 @@ classes and region map, with a whole-probe model per seed instead of folds:
   "model_id": "ea-decoder-channel-transformer",
   "task": "region-classification-transformer",
   "model_class": "ProbeTransformer",
-  "model_version": "0.0.1",
-  "data_vintage": "2026_W42",
+  "model_version": "1.0.0",
+  "data_vintage": "2026_W50",
   "granularity": "channel",
   "artifacts": {
     "weights": "best_model.pt",
@@ -180,11 +180,11 @@ first one.
 
 ```json
 {
-  "model_id": "0.0.1_encoder",
+  "model_id": "1.0.0_encoder",
   "task": "spatial-encoding",
   "model_class": "NeighborInpaintingModel",
-  "model_version": "0.0.1",
-  "data_vintage": "2026_W42",
+  "model_version": "1.0.0",
+  "data_vintage": "2026_W50",
   "granularity": "channel",
   "method": "transformer",
   "artifacts": {
@@ -249,11 +249,11 @@ without the position input; an `ephysatlas` that predates the option cannot load
 
 ```json
 {
-  "model_id": "0.0.1_unit",
+  "model_id": "1.0.0_unit",
   "task": "unit-encoding",
   "model_class": "UnitAutoencoder",
-  "model_version": "0.0.1",
-  "data_vintage": "2026_W42",
+  "model_version": "1.0.0",
+  "data_vintage": "2026_W50",
   "granularity": "unit",
   "method": "hierarchical_gmm",
   "artifacts": {
@@ -288,7 +288,7 @@ without the position input; an `ephysatlas` that predates the option cannot load
                      "latent_dim": 60, "n_types": 30, "n_subtypes": 300,
                      "max_subtypes_per_type": 10, "min_units_per_subtype": 20},
     "context": {"n_cell_pcs": 50, "n_gene_pcs": 50,
-                "source_model": "int-brain-lab/ea-encoder-channel@0.0.1"}
+                "source_model": "int-brain-lab/ea-encoder-channel@1.0.0"}
   }
 }
 ```
@@ -339,7 +339,7 @@ from pathlib import Path
 import ephysatlas.model_registry as mr
 
 # missing_ok=False is what load_pretrained uses for a local directory
-mr.verify_checksums(Path("/data/models/ea-decoder-2026_W42"), missing_ok=False)
+mr.verify_checksums(Path("/data/models/ea-decoder-2026_W50"), missing_ok=False)
 ```
 
 ## `example/` — the golden files
@@ -378,7 +378,7 @@ magnitude more.
 from pathlib import Path
 import ephysatlas.model_registry as mr
 
-manifest = mr.read_manifest(Path("/data/models/ea-decoder-2026_W42"))
+manifest = mr.read_manifest(Path("/data/models/ea-decoder-2026_W50"))
 
 # A flattened summary of the common fields
 print(mr.meta_from_manifest(manifest))

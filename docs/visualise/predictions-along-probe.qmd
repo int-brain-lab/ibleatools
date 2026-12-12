@@ -6,7 +6,7 @@ A region decoder returns one row per channel. Drawn against depth, beside the hi
 those rows answer the question at a glance: where along the probe does the model agree with
 the anatomy, where does it hesitate, and between which regions?
 
-![The whole-probe decoder (ProbeTransformer, `2026_W42`) on the two probes bundled with it. For each probe, from left to right: the Cosmos regions from histology, the predicted region, and the full posterior as stacked bands. On `91fb4ed3` the prediction follows Isocortex, root and HPF but calls the bottom of the probe OLF. On `ea931b15` it finds Isocortex and midbrain (MB), while the hippocampus (HPF) between them shows up only as a minority band of the posterior.](../figures/predictions_along_probe.png){.lightbox}
+![The whole-probe decoder (ProbeTransformer, `1.0.0`) on the two probes bundled with it. For each probe, from left to right: the Cosmos regions from histology, the predicted region, and the full posterior as stacked bands. On `91fb4ed3` the prediction follows Isocortex at the top, but carries it on past the root, and calls the hippocampus (HPF) below it OLF: HPF is there only as a minority band of the posterior. On `ea931b15` it finds Isocortex and midbrain (MB), while the hippocampus (HPF) between them shows up only as a minority band of the posterior.](../figures/predictions_along_probe.png){.lightbox}
 
 The model and its example come from the Hugging Face Hub. The histology of the two example probes is open data in the
 [IBL public database](https://docs.internationalbrainlab.org/public_docs/public_introduction.html),
@@ -23,7 +23,7 @@ import pandas as pd
 from ephysatlas import load_pretrained
 
 model = load_pretrained(
-    "int-brain-lab/ea-decoder-channel-transformer", revision="0.0.1"
+    "int-brain-lab/ea-decoder-channel-transformer", revision="1.0.0"
 )
 df = pd.read_parquet(model.path_model / "example" / "features_sample.parquet")
 out = model.predict(df)
@@ -74,7 +74,7 @@ fig, axs = ephysatlas.plots.figure_predictions_along_probe(
 )
 ```
 
-![The code above on probe `91fb4ed3`: the Cosmos regions from histology, the predicted region, and the probabilities of the 13 classes as stacked bands. The prediction follows Isocortex, root and HPF, and calls the bottom of the probe OLF.](../figures/predictions_one_probe.png){.lightbox}
+![The code above on probe `91fb4ed3`: the Cosmos regions from histology, the predicted region, and the probabilities of the 13 classes as stacked bands. The prediction follows Isocortex at the top, but carries it on past the root and calls the HPF below it OLF; HPF shows up only as a band on the right of the posterior.](../figures/predictions_one_probe.png){.lightbox}
 
 The histology is mapped to the model's region map, so both bars use the same 13 classes.
 The regions include the decoder's extra **`void_fluid`** class (id 2000), which plain
@@ -96,7 +96,7 @@ way.
   usually neighbouring regions, and the boundary between them is where alignment errors
   hide. The runner-up is the second-largest band.
 - **A region present in the histology but only as a thin band in the posterior** (HPF on
-  `ea931b15`) is a region the decoder rarely gets right in isolation. The
+  both probes) is a region the decoder rarely gets right in isolation. The
   [confusion matrix](../how-to/predict-regions.qmd#predict-with-xgboost) says which.
 - `prediction_probability` and `seed_agreement` (`fold_agreement` for the XGBoost decoder)
   are per-channel columns of `out`: plot them as two more strips to see the confidence
