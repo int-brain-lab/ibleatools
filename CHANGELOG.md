@@ -5,8 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-12
+
+### Added
+- `CITATION.cff`, for the Zenodo archive of each release
+
 ### Changed
 - Requires `iblatlas>=1.3.2`
+- The region decoders `1.0.0`, the versions `models.DECODER_VERSIONS` defaults to, are published, trained on `2026_W50`. The documentation and examples use them and the `2026_W50` release (#198)
 
 ## [1.1.0] - 2026-12-11
 

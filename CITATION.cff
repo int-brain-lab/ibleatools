@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "ibleatools: electrophysiology features, region decoding and atlas models of the IBL electrophysiological atlas"
+abstract: >
+  Python tools to compute electrophysiology features from Neuropixels recordings,
+  decode brain regions from them, and run the published channel- and unit-level
+  models of the International Brain Laboratory electrophysiological atlas.
+version: 1.1.1
+date-released: 2026-12-12
+license: MIT
+repository-code: "https://github.com/int-brain-lab/ibleatools"
+url: "https://int-brain-lab.github.io/ibleatools"
+authors:
+  - name: "International Brain Laboratory"
+    email: "info@internationalbrainlab.org"
+    website: "https://www.internationalbrainlab.com"
+keywords:
+  - neuroscience
+  - electrophysiology
+  - Neuropixels
+  - brain atlas
+  - mouse
