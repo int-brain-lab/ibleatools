@@ -42,9 +42,9 @@ Every model records the vintage it was trained on, and pinning its version is ho
 
 ``` python
 model = load_pretrained(
-    "int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1"
+    "int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0"
 )
-print(model.index["model_version"], model.index["data_vintage"])   # 0.0.1 2026_W42
+print(model.index["model_version"], model.index["data_vintage"])   # 1.0.0 2026_W50
 ```
 
 The newest feature label can run ahead of the models, so pick the model first and take its `data_vintage` for the features. `ephysatlas.models.DECODER_VERSIONS` holds the default version of each published decoder. The encoders' `predict` takes positions only, so they have no feature vintage to match.

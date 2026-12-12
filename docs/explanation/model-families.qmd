@@ -34,7 +34,7 @@ using depth along the probe (`axial_um`) as its positional signal. A channel's p
 can therefore use what the channels above and below it look like, which the per-channel
 decoder cannot.
 
-A release ships one model per random seed — five for `2026_W42` — so its disagreement
+A release ships one model per random seed — five for `1.0.0` — so its disagreement
 signal is `seed_agreement` rather than `fold_agreement`. Channels with any non-finite
 feature are dropped with a warning, so its output can be a subset of the input. See
 [predict regions](../how-to/predict-regions.qmd#predict).
@@ -68,7 +68,7 @@ The unit-level model describes the spike-sorted units found at a brain location:
    60-dimensional latent: the unit's *phenotype*.
 2. A **hierarchical** Gaussian mixture over those latents. Thirty putative cell *types*,
    each split into at most ten *sub-types* of at least 20 training units — 300 sub-types
-   in `2026_W42`. Assignment is top-down, so a unit's sub-type always lies inside its
+   in `1.0.0`. Assignment is top-down, so a unit's sub-type always lies inside its
    type.
 3. At a position, the sub-type weights come from two networks of the molecular context
    there (MERFISH + AGEA PCA): one for the types, one for the sub-types' shares within
@@ -81,7 +81,7 @@ expected there. `mixture_weights` gives the cell-type composition and `sample` d
 training units. For your own units, `encode`, `posterior` and `assign` place them in the
 mixture. See [predict unit phenotypes](../how-to/predict-unit-phenotypes.qmd).
 
-`0.0.1` is the release of this model. The repository's earlier tags hold a previous,
+`1.0.0` is the current release of this model, after `0.0.1`. The repository's earlier tags hold a previous,
 flat-mixture model that this version of `ephysatlas` does not load.
 
 ## One load path
@@ -91,7 +91,7 @@ Every family loads the same way:
 ```python
 from ephysatlas import load_pretrained
 
-model = load_pretrained(repo_id, revision="0.0.1")
+model = load_pretrained(repo_id, revision="1.0.0")
 out = model.predict(df)
 ```
 

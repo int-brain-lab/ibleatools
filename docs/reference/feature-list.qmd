@@ -223,7 +223,7 @@ Always present, from the recording geometry rather than a feature family.
 | `axial_um` | µm | Distance along the probe length (depth) |
 | `lateral_um` | µm | Distance across the probe width |
 
-The full `channels.pqt` table, as published in `ea_active/2026_W42`
+The full `channels.pqt` table, as published in `ea_active/2026_W50`
 (402,816 channels across 1,049 probes):
 
 | column | unit | description |
@@ -236,13 +236,13 @@ The full `channels.pqt` table, as published in `ea_active/2026_W42`
 | `lateral_um` | µm | Distance across the probe width. Observed 11 – 59 |
 | `acronym` | — | Brain region acronym, Allen mapping |
 | `atlas_id` | — | Allen structure id |
-| `labels` | code | Channel quality label. ~34 % null in `2026_W42` |
+| `labels` | code | Channel quality label. ~33 % null in `2026_W50` |
 | `rawInd` | index | Original channel index from the source. Descriptive only |
 | `shank` | index | Shank number |
 | `probe_model` | — | Probe part number from SpikeGLX (`imDatPrb_pn`), e.g. `PRB_1_4_0480_1` |
 | `referencing_scheme` | — | `external`, `tip`, `ground` or `on_shank`, from SpikeGLX `imroTbl` |
 
-In `2026_W39` and `2026_W42` every column except `labels` is fully populated. Older vintages are
+From `2026_W39` on every column except `labels` is fully populated. Older vintages are
 sparser: in `2026_W37`, `labels` was ~99 % null, `rawInd` / `shank` / `probe_model` /
 `referencing_scheme` ~94 % (populated only where SpikeGLX metadata was available at
 aggregation time), and the `*_target` columns ~50 %.
@@ -314,7 +314,7 @@ And when a model is involved, the model's own manifest is authoritative:
 from ephysatlas import load_pretrained
 
 model = load_pretrained(
-    "int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1"
+    "int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0"
 )
 print(model.inputs["features"])   # exactly what this model needs, in order
 ```

@@ -11,9 +11,9 @@ s3://ibl-brain-wide-map-public/aggregates/atlas/
 The download functions read it anonymously ([`get_s3`](../api/data.get_s3.qmd)): no account is
 needed.
 
-The published releases are the defaults of the download functions: features `2026_W42`
-(`FEATURES_LABEL`), encoding volumes `2026_W46` (`VOLUMES_LABEL`) and cells aggregates
-`2026_W42` (`CELLS_AGGREGATES_LABEL`). The models are on the public Hugging Face Hub.
+The published releases are the defaults of the download functions: features `2026_W50`
+(`FEATURES_LABEL`), encoding volumes `2026_W50` (`VOLUMES_LABEL`) and cells aggregates
+`2026_W50` (`CELLS_AGGREGATES_LABEL`). The models are on the public Hugging Face Hub.
 
 ## Folder layout
 
@@ -37,7 +37,7 @@ aggregates/atlas/
 └── projects/{project}/                      ← per-project cell/LFP aggregates
     ├── df_probe_details.pqt                 one row per probe insertion (with its subject)
     ├── histology_picks.json                 traced probe tracks (Alyx xyz_picks, µm), {pid: [[x, y, z], ...]}
-    ├── cells_aggregates/{year_Www}/          ← versioned release, e.g. 2026_W42 
+    ├── cells_aggregates/{year_Www}/          ← versioned release, e.g. 2026_W50 
     │   ├── clusters.table.pqt               all cells (n_cells × ~65)
     │   ├── clusters_good.table.pqt          QC-passing cells (n_good × ~65)
     │   ├── clusters.acgs_log.npy            log-binned ACGs, normalised  (n_cells × 128) float16

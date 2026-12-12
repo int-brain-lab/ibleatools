@@ -29,7 +29,7 @@ aggregates/atlas/encoding_volumes/{project}/{label}/
 Encoding volumes are versioned along **two** independent axes: the vintage label
 (`label`) and the voxel resolution (`res_um`, in µm). A 25 µm volume is roughly
 `(456, 528, 320)` and ~500 MB; a 50 µm volume is `(228, 264, 160)` — 294 MB for
-`2026_W46`, which is published at 50 µm only.
+`2026_W50`, which is published at 50 µm only.
 
 Which vintages and resolutions exist changes as new ones are published. List them rather
 than assuming:
@@ -51,17 +51,17 @@ from ephysatlas.data import download_encoding_volume
 local_path = Path("/datadisk/ephys-atlas/volumes")
 
 # res_um omitted -> auto-resolves to the finest resolution available for this label
-file_path = download_encoding_volume(local_path, label="2026_W46")
+file_path = download_encoding_volume(local_path, label="2026_W50")
 
 data = np.load(file_path, allow_pickle=True)
 ```
 
-`label` defaults to `"2026_W46"`. Pass `res_um` (in µm) to choose a resolution instead of
+`label` defaults to `"2026_W50"` (`VOLUMES_LABEL`). Pass `res_um` (in µm) to choose a resolution instead of
 the finest one available.
 
 ## What the file contains
 
-`N` is the number of features: 43 for `2026_W46`. The set has the spike-shape columns
+`N` is the number of features: 43 for `2026_W50`. The set has the spike-shape columns
 (`spike_width_secs`, ...) instead of the raw waveform ones (`peak_val`, ...), the
 multi-channel `spatial_spread_um` and `slowness_s_per_m`, and the first spatial
 differences `*_bpr`.
@@ -123,7 +123,7 @@ The published edges sit next to the volume on S3.
 ```python
 from ephysatlas.data import download_edges_volume
 
-edges_file = download_edges_volume(local_path, label="2026_W46")
+edges_file = download_edges_volume(local_path, label="2026_W50")
 edges = np.load(edges_file)["ephys_atlas_vol"][..., 0]   # (ML, AP, DV) float16, 0 outside the mask
 ```
 
@@ -142,7 +142,7 @@ edges = compute_edges_volume(file_path)   # (AP, ML, DV) float32, NaN outside th
 
 The volume is z-scored and rotated onto its principal components. The components that
 explain 95 % of the variance are kept and whitened, so Euclidean distance between voxels
-is their Mahalanobis distance in feature space; `2026_W42` keeps 7. Each component is
+is their Mahalanobis distance in feature space; `2026_W50` keeps 8. Each component is
 Gaussian-smoothed (σ = 100 µm, NaN-aware) and its gradient magnitude taken, per mm. The
 magnitudes are then aggregated across components:
 
@@ -168,7 +168,7 @@ volume (or to `out_file=`), in the layout published on S3:
 | `units` | The `aggregate`'s units, as in the table above |
 | `aggregate`, `sigma_um`, `erode_um`, `n_pcs`, `variance_threshold`, `exclude_acronyms`, `source` | The settings used, for the record |
 
-On the `2026_W42` volume this takes about 5 seconds and reproduces the published file
+On the `2026_W50` volume this takes about 8 seconds and reproduces the published file
 exactly; 61 % of the grid is outside the eroded brain mask (NaN), and the median edge
 strength is 1.6 per mm.
 

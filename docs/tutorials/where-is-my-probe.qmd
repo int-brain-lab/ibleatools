@@ -97,10 +97,10 @@ from ephysatlas import load_pretrained
 
 df["outside"] = df["channel_labels"] == 3   # the one derived column the decoders need
 
-xgb = load_pretrained("int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1")
+xgb = load_pretrained("int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0")
 out_xgb = xgb.predict(df)
 
-transformer = load_pretrained("int-brain-lab/ea-decoder-channel-transformer", revision="0.0.1")
+transformer = load_pretrained("int-brain-lab/ea-decoder-channel-transformer", revision="1.0.0")
 out = transformer.predict(df)
 
 print(out["predicted_acronym"].value_counts())
@@ -200,7 +200,7 @@ Once the channels have positions, the spatial encoder says what a channel at eac
 is either unusual tissue or still misplaced:
 
 ```python
-encoder = load_pretrained("int-brain-lab/ea-encoder-channel", revision="0.0.1")
+encoder = load_pretrained("int-brain-lab/ea-encoder-channel", revision="1.0.0")
 expected = encoder.predict_xyz(result.channel_xyz, pids=pid)   # (384, 43), metres in
 ```
 

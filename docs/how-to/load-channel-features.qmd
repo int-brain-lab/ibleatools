@@ -37,7 +37,7 @@ from pathlib import Path
 import ephysatlas.data
 
 local_path = Path("/datadisk/ephys-atlas/features")
-label = "2026_W42"
+label = "2026_W50"
 
 # downloads to local_path/ea_active/{label}/agg_full/
 path_features = ephysatlas.data.download_tables(local_path, label=label)
@@ -110,7 +110,7 @@ you need `load_denoised=False` or a non-default `mappings` list.
 :::
 
 The denoised table stores `rms_ap` / `rms_lf` in dB and `spike_count` in log2. Set
-`load_denoised=False` for the untransformed values. In the `2026_W42` tables, waveform
+`load_denoised=False` for the untransformed values. From the `2026_W42` tables on, waveform
 amplitudes are in volts, `spike_count` is a rate in spikes/s, and the denoised table
 carries the spike-shape columns instead of the six raw waveform columns. The raw table
 keeps the raw ones. The first-difference CSD columns are `*_bpr`, Cadzow-denoised with
@@ -120,9 +120,9 @@ the ibl-neuropixel 1.14 defaults. See the [feature list](../reference/feature-li
 
 ```python
 labels = ephysatlas.data.list_available_labels(project="ea_active")
-print(labels[0])   # newest first: '2026_W42'
+print(labels[0])   # newest first: '2026_W50'
 
-latest = ephysatlas.data.get_latest_label(project="ea_active")   # '2026_W42'
+latest = ephysatlas.data.get_latest_label(project="ea_active")   # '2026_W50'
 
 projects = ephysatlas.data.list_available_projects()
 ```
@@ -136,8 +136,9 @@ Two projects exist:
 Pin an explicit `label` in any analysis you intend to reproduce. `get_latest_label`
 resolves to whatever is newest *today*, which is convenient and not reproducible — and if
 you then run a published model over it, the model's vintage and the feature vintage must
-still match. The newest features can be newer than any model. As of October 2026 the
-latest label is `2026_W42`, and so are the newest models, so these pages use `2026_W42`.
+still match. The newest features can be newer than any model. As of December 2026 the
+latest label is `2026_W50`, the newest models (`1.0.0`) are trained on it, and these pages
+use it.
 :::
 
 ## Next steps

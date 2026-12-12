@@ -14,7 +14,7 @@ The region decoder's manifest names the table it expects:
 from ephysatlas import load_pretrained
 
 model = load_pretrained(
-    "int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1"
+    "int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0"
 )
 print(model.index["inputs"]["table"])   # raw_ephys_features_denoised.pqt
 ```
@@ -35,7 +35,7 @@ there:
    waveform columns (`peak_val`, `trough_val`, `peak_time_secs`, `trough_time_secs`,
    `tip_time_secs`, `recovery_time_secs`) are replaced by four interpretable ones
    (`spike_width_secs`, `predepolarisation_width_secs`, `spike_amplitude`,
-   `peak_to_trough_ratio_log`). The published `2026_W42` tables are remapped too.
+   `peak_to_trough_ratio_log`). The published tables are remapped too, from `2026_W39` on.
 
 Feeding a raw single-snippet table to the model is a units-and-distribution mismatch. The
 model still runs, but its predictions are wrong.
@@ -168,7 +168,7 @@ df_denoised = ephysatlas.aggregation.apply_waveform_remap(df_denoised)
 ```
 
 Skip the last step and `df_denoised` keeps the six raw waveform columns, which the
-`2026_W42` models do not read.
+`1.0.0` models do not read.
 
 Both parallelise over probes with joblib. `n_jobs=-1` (the default) uses every processor;
 set `n_jobs=1` when debugging, so tracebacks are readable, and `verbose=0` to silence
@@ -194,8 +194,8 @@ df_denoised["outside"] = df_denoised["channel_labels"] == 3
 `read_features_from_disk` does this for you, and the published
 `df_all_cols_merged.pqt` already contains it. But the table `produce_output_dataframes`
 writes does not, and neither does `compute_denoised_features`. Verified against the
-published `ea_active/2026_W42` aggregate, whose `raw_ephys_features_denoised.pqt` carries
-47 of the `2026_W42` decoder's 48 required columns, missing exactly this one.
+published `ea_active/2026_W50` aggregate, whose `raw_ephys_features_denoised.pqt` carries
+47 of the `1.0.0` decoder's 48 required columns, missing exactly this one.
 
 ## Check the result before predicting
 
@@ -205,7 +205,7 @@ Compare the table against the model's declared input list:
 from ephysatlas import load_pretrained
 
 model = load_pretrained(
-    "int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1"
+    "int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0"
 )
 
 required = set(model.inputs["features"])
@@ -217,13 +217,13 @@ print(missing)
 `predict` also raises a `KeyError` naming the missing columns. Possible causes:
 
 - **`['outside']`** — the derived column above.
-- **A whole block of names** — a feature family you did not compute. The `2026_W42`
+- **A whole block of names** — a feature family you did not compute. The `1.0.0`
   decoder needs 48 columns spanning all four families — `lf`, `csd`, `ap` **and**
   `waveforms` — so a table computed with `features_to_compute=["lf", "csd"]` alone cannot
   satisfy it. Waveform features need the `[full]` extra.
 - **`peak_val`, `trough_val`, `peak_time_secs` and the other raw waveform columns** — an
-  older model on a remapped table. Use the `2026_W42` model.
-- **The seven `*_bpr` columns** — a `2026_W42` model on a table computed before 0.10.0,
+  older model on a remapped table. Use the `1.0.0` model.
+- **The seven `*_bpr` columns** — a model from `2026_W42` on, run on a table computed before 0.10.0,
   whose first-difference columns are `*_csd_diff1`. Recompute the features.
 
 ## Denoising a single probe directly

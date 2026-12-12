@@ -19,7 +19,7 @@ How the model is built is described in [model families](../explanation/model-fam
 ```python
 from ephysatlas import load_pretrained
 
-unit = load_pretrained("int-brain-lab/ea-encoder-unit", revision="0.0.1")
+unit = load_pretrained("int-brain-lab/ea-encoder-unit", revision="1.0.0")
 
 print(unit.index["task"])                # unit-encoding
 print(unit.index["model_class"])         # UnitAutoencoder
@@ -49,7 +49,7 @@ print(unit.features)
 ```python
 import pandas as pd
 
-channels = pd.read_parquet("/data/features/ea_active/2026_W42/agg_full/channels.pqt")
+channels = pd.read_parquet("/data/features/ea_active/2026_W50/agg_full/channels.pqt")
 positions = channels.loc[["00a824c0-e060-495f-9ebc-79c82fef4c67"], ["x", "y", "z"]]
 
 pred = unit.predict(positions)

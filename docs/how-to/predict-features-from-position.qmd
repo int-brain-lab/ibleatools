@@ -21,7 +21,7 @@ their nominal anatomy.
 from ephysatlas import load_pretrained
 
 encoder = load_pretrained(
-    "int-brain-lab/ea-encoder-channel", revision="0.0.1"
+    "int-brain-lab/ea-encoder-channel", revision="1.0.0"
 )
 
 print(encoder.index["task"])            # spatial-encoding
@@ -32,8 +32,8 @@ print(encoder.inputs["columns"])        # ['x', 'y', 'z']
 print(len(encoder.features))            # 43 predicted features
 ```
 
-`0.0.1` is trained on the `2026_W42` features, with channel positions refreshed from
-the current alignments and without the insertions whose alignment was revised. It
+`1.0.0` is trained on the `2026_W50` features, whose channel positions follow the Alyx
+alignments, with the insertion split of `0.0.1`. It
 predicts the 43 features of the denoised table, spike-shape columns included, with the
 first-difference CSD columns named `*_bpr`.
 
@@ -169,7 +169,7 @@ encoder.preprocessing_stats()    # standardisation, and the per-feature clipping
 encoder.load_confidence_model()  # the probe-confidence model, in eval() mode
 ```
 
-For `0.0.1` the split is 663 / 97 / 196 insertions, plus 93 the QC marks bad.
+For `1.0.0`, as for `0.0.1`, the split is 663 / 97 / 196 insertions, plus 93 the QC marks bad.
 The neighbour bank holds 254,592 training channels: positions mirrored to the left
 hemisphere, features clipped and standardised exactly as the model saw them.
 
@@ -195,7 +195,7 @@ predicts from the nearest voxel and the nearest neighbours, as it did when it wa
 
 ```python
 encoder = load_pretrained(
-    "int-brain-lab/ea-encoder-channel", revision="0.0.1", device="cuda"
+    "int-brain-lab/ea-encoder-channel", revision="1.0.0", device="cuda"
 )
 
 pred = encoder.predict(df_channels, batch_size=4096)

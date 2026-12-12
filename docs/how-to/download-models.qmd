@@ -10,10 +10,10 @@ on it.
 
 | Hugging Face repo | Family | Direction | Tag |
 |---|---|---|---|
-| [`int-brain-lab/ea-decoder-channel-xgboost`](https://huggingface.co/int-brain-lab/ea-decoder-channel-xgboost) | Region decoder | features → brain region, per channel | `0.0.1` |
-| [`int-brain-lab/ea-decoder-channel-transformer`](https://huggingface.co/int-brain-lab/ea-decoder-channel-transformer) | Whole-probe region decoder | a probe's features → brain region per channel | `0.0.1` |
-| [`int-brain-lab/ea-encoder-channel`](https://huggingface.co/int-brain-lab/ea-encoder-channel) | Spatial encoder | position → channel features | `0.0.1` |
-| [`int-brain-lab/ea-encoder-unit`](https://huggingface.co/int-brain-lab/ea-encoder-unit) | Unit encoder | position → unit phenotype; units → putative cell types | `0.0.1` |
+| [`int-brain-lab/ea-decoder-channel-xgboost`](https://huggingface.co/int-brain-lab/ea-decoder-channel-xgboost) | Region decoder | features → brain region, per channel | `1.0.0` |
+| [`int-brain-lab/ea-decoder-channel-transformer`](https://huggingface.co/int-brain-lab/ea-decoder-channel-transformer) | Whole-probe region decoder | a probe's features → brain region per channel | `1.0.0` |
+| [`int-brain-lab/ea-encoder-channel`](https://huggingface.co/int-brain-lab/ea-encoder-channel) | Spatial encoder | position → channel features | `1.0.0` |
+| [`int-brain-lab/ea-encoder-unit`](https://huggingface.co/int-brain-lab/ea-encoder-unit) | Unit encoder | position → unit phenotype; units → putative cell types | `1.0.0` |
 
 All four load through the same call. See [model families](../explanation/model-families.qmd)
 for how they differ conceptually.
@@ -26,7 +26,7 @@ for how they differ conceptually.
 from ephysatlas import load_pretrained
 
 model = load_pretrained(
-    "int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1"
+    "int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0"
 )
 ```
 
@@ -40,9 +40,9 @@ does not change any calling code.
 ## Pin a revision for reproducibility
 
 ```python
-# Pinned: always loads release 0.0.1
+# Pinned: always loads release 1.0.0
 model = load_pretrained(
-    "int-brain-lab/ea-decoder-channel-xgboost", revision="0.0.1"
+    "int-brain-lab/ea-decoder-channel-xgboost", revision="1.0.0"
 )
 
 # Not pinned: loads 'main', which changes when a new model is published
@@ -61,7 +61,7 @@ WARNING  no revision pinned for int-brain-lab/ea-decoder-channel-xgboost: using 
          is published. Pass revision='<tag>' for a reproducible result.
 ```
 
-Every model is tagged by its **version** (`0.0.1`, `0.1.0`, ...), its manifest's
+Every model is tagged by its **version** (`0.0.1`, `1.0.0`, ...), its manifest's
 `model_version`. The manifest's `data_vintage` records the feature release the model was
 trained on, a `YYYY_Www` week label. A region decoder and its features must come from the same
 vintage; see [core concepts](../explanation/concepts.qmd). An encoder's `predict` takes only
@@ -73,7 +73,7 @@ decoder, the one the [alignment GUI](https://int-brain-lab.github.io/ibl-alignme
 ```python
 from ephysatlas.models import DECODER_VERSIONS
 
-DECODER_VERSIONS["int-brain-lab/ea-decoder-channel-xgboost"]   # '0.0.1'
+DECODER_VERSIONS["int-brain-lab/ea-decoder-channel-xgboost"]   # '1.0.0'
 ```
 
 ## Controlling where downloads land
@@ -85,7 +85,7 @@ from pathlib import Path
 
 model = load_pretrained(
     "int-brain-lab/ea-decoder-channel-xgboost",
-    revision="0.0.1",
+    revision="1.0.0",
     cache_dir=Path("/data/models"),
 )
 ```
@@ -98,7 +98,7 @@ offline. Useful on a cluster: fetch once to a shared path, then point every job 
 Pass a path instead of a repo id and nothing touches the network:
 
 ```python
-model = load_pretrained("/data/models/ea-decoder-2026_W42")
+model = load_pretrained("/data/models/ea-decoder-2026_W50")
 ```
 
 `load_pretrained` checks whether the argument is an existing directory, and if so uses it
@@ -118,7 +118,7 @@ release. `load_pretrained` re-hashes the files and compares:
 from pathlib import Path
 import ephysatlas.model_registry
 
-ephysatlas.model_registry.verify_checksums(Path("/data/models/ea-decoder-2026_W42"))
+ephysatlas.model_registry.verify_checksums(Path("/data/models/ea-decoder-2026_W50"))
 ```
 
 A truncated download, a file missing from the release, or a locally modified weight file
@@ -163,10 +163,10 @@ The manifest describes the model, and a loaded model exposes it as `model.index`
 ```python
 index = model.index
 
-index["model_id"]      # '2026_W42_Cosmos_...'
+index["model_id"]      # '2026_W50_Cosmos_...'
 index["task"]          # 'region-classification'
-index["model_version"] # '0.0.1', the Hub tag
-index["data_vintage"]  # '2026_W42', the feature release it was trained on
+index["model_version"] # '1.0.0', the Hub tag
+index["data_vintage"]  # '2026_W50', the feature release it was trained on
 index["granularity"]   # 'channel'
 index["model_class"]   # 'xgboost.sklearn.XGBClassifier'
 
