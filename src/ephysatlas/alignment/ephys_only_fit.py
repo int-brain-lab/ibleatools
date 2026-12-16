@@ -45,7 +45,7 @@ from .ephys_only import (
     check_planned_trajectory,
     clip_standardize,
     joint_angles_deg,
-    mirror_left,
+    mirror_left_valid,
     plan_axis_um,
     section_bin_indices,
     signal_channels,
@@ -163,10 +163,10 @@ def probe_inputs(localizer, dataset, pid: str, test: set) -> dict:
         x=x,
         planned_xyz=np.asarray(p["planned_xyz"], dtype=np.float64),
         true_bins_um=bins.mean_xyz_um(
-            mirror_left(np.asarray(p["human_xyz"], dtype=np.float64))
+            mirror_left_valid(np.asarray(p["human_xyz"], dtype=np.float64))
         ),
         plan_bins_um=bins.mean_xyz_um(
-            mirror_left(np.asarray(p["planned_xyz"], dtype=np.float64))
+            mirror_left_valid(np.asarray(p["planned_xyz"], dtype=np.float64))
         ),
     )
 

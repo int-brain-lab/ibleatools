@@ -222,6 +222,19 @@ def valid_positions(xyz: np.ndarray) -> np.ndarray:
     return np.isfinite(xyz).all(axis=-1) & ~np.all(np.nan_to_num(xyz) == 0.0, axis=-1)
 
 
+def mirror_left_valid(xyz: np.ndarray, unit: float = 1.0) -> np.ndarray:
+    """:func:`mirror_left` of the valid positions (:func:`valid_positions`), NaN for the others.
+
+    Folding about the midline moves the all-zero placeholder off zero (to twice the midline's x),
+    where :func:`valid_positions` would take it for a channel: positions that may hold placeholders
+    (plans, histology) are checked before they are folded.
+    """
+    xyz = np.asarray(xyz)
+    out = np.array(mirror_left(xyz, unit), dtype=np.result_type(xyz.dtype, np.float32))
+    out[~valid_positions(xyz)] = np.nan
+    return out
+
+
 # ---------------------------------------------------------------------------------------------
 # Recording preprocessing
 # ---------------------------------------------------------------------------------------------
@@ -534,7 +547,7 @@ def planned_seed(
     left), axis = their first principal direction oriented top -> tip, inclination clipped to
     [min_angle_deg, max_angle_deg], nominal length, no bends.
     """
-    target = mirror_left(np.asarray(planned_xyz_m, dtype=np.float32))
+    target = mirror_left_valid(np.asarray(planned_xyz_m, dtype=np.float32))
     pts = target[valid_positions(target)] * 1e6
     center = np.nanmean(pts, axis=0).astype(np.float32)
     axis = np.linalg.svd(pts - center[None, :], full_matrices=False)[2][0].astype(
@@ -700,7 +713,7 @@ class PlanPrior:
     def reference(self, planned_xyz_m: np.ndarray, bins: DepthBins) -> dict:
         """The plan quantities the prior compares a trajectory with (plan only, no truth)."""
         axis_plan, span = plan_axis_um(planned_xyz_m)
-        P = bins.mean_xyz_um(mirror_left(np.asarray(planned_xyz_m, dtype=np.float64)))
+        P = bins.mean_xyz_um(mirror_left_valid(np.asarray(planned_xyz_m, dtype=np.float64)))
         okp = np.isfinite(P).all(axis=1)
         degenerate = bool(span < self.cfg.plan_min_span_um or okp.sum() < 2)
         if degenerate:  # nominal span of the binned channels

@@ -10,7 +10,7 @@ file, or a Pinpoint export) or, without one, searching the whole brain. A window
 estimate and the plan on atlas slices, with the region of every channel.
 
 ::: {.callout-warning}
-Experimental (branch `realtime-localization-w45`). It has been validated by replaying IBL
+Experimental (branch `realtime-localization-w50`, channel model 1.0.0). It has been validated by replaying IBL
 recordings, not yet during a live experiment: run it alongside your usual workflow rather than
 to guide an insertion.
 :::
@@ -33,7 +33,7 @@ to guide an insertion.
     ```bash
     git clone https://github.com/int-brain-lab/ibleatools
     cd ibleatools
-    git checkout realtime-localization-w45
+    git checkout realtime-localization-w50
     python -m venv .venv
     .venv\Scripts\activate
     pip install -e .

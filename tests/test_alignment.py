@@ -126,6 +126,50 @@ class TestHistologyTrack(unittest.TestCase):
         self.assertGreater(top_first[0, 2], top_first[-1, 2])
 
 
+class TestPlanPlaceholders(unittest.TestCase):
+    """All-zero placeholder channels of a plan are dropped before the plan is folded onto the
+    left hemisphere (folding about the midline would move them off zero)."""
+
+    @staticmethod
+    def _plan(n=384):
+        top = np.array([-1.5e-3, -2.0e-3, -0.2e-3])
+        tip = np.array([-1.2e-3, -2.6e-3, -3.9e-3])
+        return top + np.linspace(0.0, 1.0, n)[:, None] * (tip - top)
+
+    def test_mirror_left_valid_keeps_placeholders_invalid(self):
+        from ephysatlas.alignment.ephys_only import mirror_left_valid, valid_positions
+
+        xyz = np.array([[0.0, 0.0, 0.0], [1e-3, -2e-3, -3e-3], [np.nan, 0.0, 0.0]])
+        out = mirror_left_valid(xyz)
+        np.testing.assert_array_equal(valid_positions(out), [False, True, False])
+        self.assertLess(out[1, 0], 0.0)
+
+    def test_planned_seed_and_prior_ignore_placeholders(self):
+        from ephysatlas.alignment.ephys_only import (
+            AnnealConfig,
+            DepthBins,
+            PlanPrior,
+            ScoreConfig,
+            planned_seed,
+        )
+
+        plan = self._plan()
+        holes = plan.copy()
+        holes[:40] = 0.0  # placeholders
+        missing = plan.copy()
+        missing[:40] = np.nan
+        acfg, scfg = AnnealConfig(), ScoreConfig()
+        (pa, za), (pb, zb) = planned_seed(holes, acfg), planned_seed(missing, acfg)
+        self.assertEqual(za, zb)
+        for k in ("x", "y", "z", "theta", "phi", "length"):
+            self.assertAlmostEqual(getattr(pa, k), getattr(pb, k), places=3, msg=k)
+        bins = DepthBins.from_valid(np.ones(len(plan), dtype=bool), scfg)
+        prior = PlanPrior({}, scfg)
+        ra, rb = prior.reference(holes, bins), prior.reference(missing, bins)
+        np.testing.assert_allclose(ra["c_plan"], rb["c_plan"])
+        self.assertAlmostEqual(ra["L_plan"], rb["L_plan"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
