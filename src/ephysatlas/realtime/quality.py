@@ -168,7 +168,10 @@ class Calibration:
 
     @classmethod
     def from_dict(cls, d: dict) -> "Calibration":
-        known = {"sigma_um", "radii_um", "n_dirs", "calibration", "fit_reference", "n_insertions", "n_channels"}
+        known = {
+            "sigma_um", "radii_um", "n_shells", "n_dirs", "calibration", "fit_reference",
+            "n_insertions", "n_channels",
+        }
         return cls(
             sigma_um=float(d["sigma_um"]),
             radii_um=[float(r) for r in d["radii_um"]],

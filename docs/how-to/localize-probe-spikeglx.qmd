@@ -140,16 +140,17 @@ simulated probe, start the run and use the same command.
   the current one, re-scored on the same updated features (the status line then says
   "estimate kept").
 - The status line shows the estimate's feature fit against its range on held-out IBL insertions,
-  e.g. `fit 0.62 (IBL 0.49-1.22)`, and its expected accuracy at the region level shown, e.g.
+  e.g. `fit 0.62 (IBL 0.48-1.20)`, and its expected accuracy at the region level shown, e.g.
   `Beryl accuracy ~45%` (the mean confidence of the channels in the brain), as the Open Ephys
   plugin does. A fit well above ~1.3 suggests a recording unlike the IBL ones (noise, another
-  reference or preparation) and a less reliable estimate. The confidences are calibrated on the
-  2026_W45 model's held-out insertions until the 1.0.0 model's are fitted
-  (`scripts\realtime_calibrate_confidence.py`).
-- On 196 held-out IBL insertions (medians, the 2026_W45 model; not yet measured for 1.0.0):
-  536 µm from the histology-based alignment, against 754 µm for the plan; Cosmos region
-  accuracy 0.74 (plan 0.57), Beryl 0.35 (plan 0.21).
-- Without a plan, on 20 of these insertions (medians, before the direction prior): 658 µm from
+  reference or preparation) and a less reliable estimate. The confidences are calibrated on 195
+  held-out insertions localized with the same model (`channel_confidence.json` in the fit folder,
+  made by `scripts\realtime_calibrate_confidence.py`; cross-validated AUC 0.78 for Cosmos
+  regions, 0.70 for Beryl); without that file, on the 2026_W45 model's.
+- On 195 held-out IBL insertions (medians, model 1.0.0; the 196th has a placeholder plan):
+  554 µm from the histology-based alignment, against 754 µm for the plan; Cosmos region
+  accuracy 0.73 (plan 0.57), Beryl 0.34 (plan 0.21); closer than the plan for 71% of them.
+- Without a plan, on 20 of these insertions (medians, model 2026_W45, before the direction prior): 658 µm from
   the histology, against 485 µm for the search from the plan and 907 µm for the plan itself. It
   is closer to the histology than the plan for 11 of the 20 but more than 1.5 mm off for 4, and
   the hemisphere cannot be told (the estimate is shown in the left one): use a plan when there

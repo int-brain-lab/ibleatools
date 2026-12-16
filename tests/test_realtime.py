@@ -507,6 +507,15 @@ class TestQuality(unittest.TestCase):
         cal = Calibration(250.0, radii.tolist(), 16, {"cosmos": {"a": 0, "b": 0}}, {})
         np.testing.assert_allclose(cal.offsets_um(), off)
 
+    def test_calibration_round_trip(self):
+        from ephysatlas.realtime.quality import BUILTIN_CALIBRATION, Calibration
+
+        d = dict(BUILTIN_CALIBRATION.to_dict(), model_commit="abc")
+        back = Calibration.from_dict(d)
+        self.assertEqual(back.to_dict(), d)
+        self.assertEqual(back.extra, {"model_commit": "abc"})
+        self.assertFalse(back.builtin)
+
     def test_region_rows_and_agreement(self):
         from ephysatlas.realtime.quality import RegionLabels, region_rows
 
