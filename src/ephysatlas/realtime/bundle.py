@@ -11,12 +11,21 @@ C order) and a ``manifest.json``:
   preprocessing of the recorded features (clip, then standardise);
 - ``labels_cosmos.npy``, ``labels_beryl.npy`` ``[nx, ny, nz]`` uint16 and ``regions.json``: region
   of every point of a regular grid (for display), as row indices of the region table;
+- ``train_axes.npy`` ``[n, 3]`` float64: the directions (top to tip, left hemisphere) of the
+  model's training insertions, for the direction prior of the search without a plan
+  (:mod:`ephysatlas.realtime.whole_brain`; only when they are available);
 - ``selftest/``: one probe's inputs with the Python scores of hundreds of trajectories and the
-  Python result, so that a port can check itself (see ``manifest["selftest"]``).
+  Python result, with its feature fit and region agreement, so that a port can check itself (see
+  ``manifest["selftest"]``).
 
 The manifest holds the feature names, the fitted scalars (``nu``, ``kappa``, ``T``), the plan
-prior, the score and annealing configurations and the grid geometry. The localizer's method is
-described in :mod:`ephysatlas.alignment.ephys_only`; a port reproduces it from these files.
+prior, the score and annealing configurations, the grid geometry, the atlas midline
+(``midline_x_um``: positions fold onto the left hemisphere about it), the settings of the search
+without a plan (``whole_brain``: :class:`~ephysatlas.realtime.whole_brain.WholeBrainConfig`, the
+search without the direction prior when the training axes are not available) and, when the
+localizer's fit has one, the calibration of the channel confidence (``channel_confidence``:
+:mod:`ephysatlas.realtime.quality`). The localizer's method is described in
+:mod:`ephysatlas.alignment.ephys_only`; a port reproduces it from these files.
 """
 
 from __future__ import annotations
@@ -29,7 +38,10 @@ from typing import Optional
 
 import numpy as np
 
+from ephysatlas.hemispheres import MIDLINE_X
+
 BUNDLE_FORMAT = "ephysatlas-localizer-bundle/1"
+MIDLINE_UM = float(MIDLINE_X * 1e6)  # atlas midline (µm): positions fold onto the left about it
 # Region label volumes: grid spacing (display only; scores use the full-resolution atlas).
 LABEL_STEP_UM = 50.0
 # Self-test: trajectories scored (rigid perturbations of the plan, then random parametrised ones).
@@ -56,21 +68,14 @@ def _save(path: Path, array: np.ndarray, dtype) -> dict:
 
 
 def _label_volumes(brain_atlas, step_um: float, out_dir: Path) -> dict:
-    """Cosmos and Beryl region indices on a regular grid over the atlas, and the region table."""
-    from ephysatlas.alignment.geometry import region_ids
+    """Cosmos and Beryl region indices on a regular grid over the atlas, and the region table
+    (:class:`~ephysatlas.realtime.quality.RegionLabels`, as the Python confidence reads them)."""
+    from .quality import RegionLabels
 
-    bc = brain_atlas.bc
-    lims = [
-        np.sort(np.asarray(lim, dtype=np.float64))
-        for lim in (bc.xlim, bc.ylim, bc.zlim)
-    ]
-    step = float(step_um) * 1e-6
-    axes = [np.arange(lo, hi + 0.5 * step, step) for lo, hi in lims]
-    X, Y, Z = np.meshgrid(*axes, indexing="ij")
-    xyz = np.column_stack([X.ravel(), Y.ravel(), Z.ravel()]).astype(np.float32)
+    labels = RegionLabels.from_atlas(brain_atlas, step_um)
     files, used = {}, set()
     for mapping in ("Cosmos", "Beryl"):
-        idx = region_ids(brain_atlas, xyz, mapping).reshape(X.shape)
+        idx = labels.volumes[mapping]
         used |= set(np.unique(idx).tolist())
         files[mapping] = _save(
             out_dir / f"labels_{mapping.lower()}.npy", idx, np.uint16
@@ -89,8 +94,8 @@ def _label_volumes(brain_atlas, step_um: float, out_dir: Path) -> dict:
     (out_dir / "regions.json").write_text(json.dumps(table, indent=0), encoding="utf-8")
     return dict(
         step_um=float(step_um),
-        origin_m=[float(a[0]) for a in axes],
-        shape=[len(a) for a in axes],
+        origin_m=[float(v) for v in labels.origin_m],
+        shape=[int(n) for n in labels.shape],
         axes="[ix, iy, iz] <-> origin_m + step_um * 1e-6 * (ix, iy, iz), x ML, y AP, z DV (m)",
         files=files,
         regions="regions.json (index -> Allen id, acronym, name, rgb; 0 is outside the brain)",
@@ -142,7 +147,7 @@ def _selftest(localizer, probe: dict, out_dir: Path) -> dict:
     n_b = int(acfg.n_sections) - 1
     params = np.column_stack(
         [
-            -np.abs(seed.x + rng.normal(0, 500, SELFTEST_N_PARAMS)),
+            MIDLINE_UM - np.abs(seed.x + rng.normal(0, 500, SELFTEST_N_PARAMS) - MIDLINE_UM),
             seed.y + rng.normal(0, 500, SELFTEST_N_PARAMS),
             seed.z + rng.normal(0, 500, SELFTEST_N_PARAMS),
             rng.uniform(acfg.min_angle_deg, acfg.max_angle_deg, SELFTEST_N_PARAMS),
@@ -196,6 +201,25 @@ def _selftest(localizer, probe: dict, out_dir: Path) -> dict:
             out_dir / "result_channel_xyz_m.npy", result.channel_xyz, np.float64
         ),
     )
+    # The feature fit of each bin and the region agreement of each channel at the Python result
+    # (ephysatlas.realtime.quality), with the bundle's calibration offsets.
+    from .quality import Calibration, agreement_offsets_um, bin_fit, region_labels
+
+    cal = Calibration.for_localizer(localizer)
+    offsets = cal.offsets_um() if cal is not None else agreement_offsets_um()
+    labels = region_labels(localizer.brain_atlas)
+    files["result_bin_fit"] = _save(
+        out_dir / "result_bin_fit.npy",
+        bin_fit(localizer, features, result.trace_xyz, prep),
+        np.float64,
+    )
+    files["result_region_agreement"] = _save(
+        out_dir / "result_region_agreement.npy",
+        np.column_stack(
+            [labels.agreement(result.channel_xyz, lv, offsets) for lv in ("Cosmos", "Beryl")]
+        ),
+        np.float64,
+    )
     return dict(
         pid=str(probe.get("pid", "")),
         description=(
@@ -204,7 +228,10 @@ def _selftest(localizer, probe: dict, out_dir: Path) -> dict:
             "trace_points(trace_params[i]) (x, y, z, theta, phi, length, bends) at bin_centers_um "
             "with z_sign; lik_sum / outside / prior / raw are their score components (raw = S, "
             "before the scale c_p). result_*: the Python search's result (restarts "
-            "seeded from 'seed'; a port with another random generator finds a nearby result)."
+            "seeded from 'seed'; a port with another random generator finds a nearby result); "
+            "result_bin_fit [B]: its feature fit per bin; result_region_agreement [C, 2]: the "
+            "Cosmos and Beryl agreement of its channels (offsets of channel_confidence, else "
+            "the default 8 shells x 16 directions, sigma 250 um)."
         ),
         n_rigid=SELFTEST_N_RIGID,
         z_sign=z_sign,
@@ -223,6 +250,35 @@ def _selftest(localizer, probe: dict, out_dir: Path) -> dict:
         result_score=float(result.diagnostics["score"]),
         files=files,
     )
+
+
+def _whole_brain(localizer, out_dir: Path) -> dict:
+    """The settings of the search without a plan, with the training axes of its direction prior
+    saved next to them; the search without the prior when the axes are not available."""
+    from dataclasses import replace
+
+    from .whole_brain import NO_DIRECTION_PRIOR, WholeBrainConfig, training_axes
+
+    cfg = WholeBrainConfig()
+    out = None
+    try:
+        axes = training_axes(localizer)
+    except Exception as e:  # no cached axes and no feature release here
+        import warnings
+
+        warnings.warn(f"bundle without the direction prior: {e}", stacklevel=3)
+        cfg = replace(cfg, **NO_DIRECTION_PRIOR)
+    else:
+        out = dict(
+            train_axes=dict(
+                _save(out_dir / "train_axes.npy", axes, np.float64),
+                description="unit directions (top to tip, left hemisphere) of the model's "
+                "training insertions: D(a) = -direction_weight * log mean_i "
+                "exp(-rho_t2(angle(a, a_i), nu, s)), (nu, s) = params.prior.axis",
+            )
+        )
+    d = {k: v for k, v in asdict(cfg).items() if k not in ("points_per_chunk", "threads")}
+    return dict(d, **(out or {}))
 
 
 def export_localizer_bundle(
@@ -296,7 +352,14 @@ def export_localizer_bundle(
         restart_seed="seed + 1000003 * restart",
         files=files,
         labels=_label_volumes(localizer.brain_atlas, label_step_um, out_dir),
+        midline_x_um=MIDLINE_UM,
+        whole_brain=_whole_brain(localizer, out_dir),
     )
+    from .quality import Calibration
+
+    cal = Calibration.for_localizer(localizer, builtin=False)  # else the plugin's built-in one
+    if cal is not None:
+        manifest["channel_confidence"] = cal.to_dict()
     if selftest_probe is not None:
         manifest["selftest"] = _selftest(
             localizer, selftest_probe, out_dir / "selftest"

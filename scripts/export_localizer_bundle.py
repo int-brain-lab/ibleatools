@@ -63,7 +63,7 @@ def main():
     out = export_localizer_bundle(
         localizer,
         args.out_dir,
-        selftest_probe=load_probe(selftest_pid, channel_model.vintage),
+        selftest_probe=load_probe(selftest_pid, channel_model.data_vintage),
     )
     print(f"[bundle] written to {out}")
 

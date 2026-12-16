@@ -91,7 +91,7 @@ def cosmos_path(pid: str, brain_atlas) -> str:
     from ephysatlas.alignment.geometry import region_ids
 
     ids = region_ids(brain_atlas, load_probe(pid)["human_xyz"], "Cosmos")
-    acr = brain_atlas.regions.acronym[ids]
+    acr = brain_atlas.regions.id2acronym(ids)
     return "-".join(a for k, a in enumerate(acr) if k == 0 or a != acr[k - 1])
 
 

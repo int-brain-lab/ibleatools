@@ -39,22 +39,24 @@ to guide an insertion.
     pip install -e .
     ```
 
-2. The fitted localizer (3 MB):
-   download `ephys-only-fit-2026_W45_lf_ap_no_detection.zip` from the
-   [`localizer-2026_W45` release](https://github.com/alonsaguy/probe-viewer/releases/tag/localizer-2026_W45)
+2. The fitted localizer of the channel model 1.0.0 (3 MB):
+   download `ephysatlas-localizer-fit-1.0.0.zip` from the
+   [releases page](https://github.com/alonsaguy/probe-viewer/releases)
    and unzip it into `%USERPROFILE%\ephys-atlas\results\alignment\`, which gives
 
     ```
-    %USERPROFILE%\ephys-atlas\results\alignment\ephys_only_fit\32b2d91a88c38cc89299e24c0bac0ed000a49c1d_lf_ap_no_detection\
-        fit.npz  fit_summary.json  grid.npz  temperature_tuning.csv
+    %USERPROFILE%\ephys-atlas\results\alignment\ephys_only_fit\e9f50250a301b5d57338aa3d25d02717ae85dd88_lf_ap_no_detection\
+        fit.npz  fit_summary.json  grid.npz  temperature_tuning.csv  train_axes.npz
     ```
 
    (to keep results elsewhere, set `EPHYS_ATLAS_RESULTS_DIR` to the folder that holds
-   `alignment\`). The search without a plan also needs `train_axes.npz` in that folder, the
-   directions of the model's training insertions; add it if your copy of the zip lacks it.
-   Without these files the localizer fits itself on first use, which needs the IBL feature
-   release and IBL database credentials; without `train_axes.npz` alone, the search without a
-   plan computes it the same way or, if it cannot, runs without its direction prior and says so.
+   `alignment\`). `train_axes.npz` holds the directions of the model's training insertions,
+   for the search without a plan. Without these files the localizer fits itself on first use,
+   which needs the IBL feature release and IBL database credentials; without `train_axes.npz`
+   alone, the search without a plan computes it the same way or, if it cannot, runs as it was
+   tuned without its direction prior (10-30° from vertical) and says so. The folder name is the
+   model's commit on the Hugging Face Hub: a fit of another model (e.g. 2026_W45,
+   `32b2d91a..._lf_ap_no_detection`) is used only with that model.
 
 3. The SpikeGLX SDK: download the [SpikeGLX-CPP-SDK](https://github.com/billkarsh/SpikeGLX-CPP-SDK)
    (Code / Download ZIP) and unzip it into `%USERPROFILE%\SpikeGLX\`, which gives
@@ -114,7 +116,13 @@ python scripts\realtime_viewer.py --sglx
   computer keeps its CPU load off the acquisition machine.
 - `--workers N`, `--cadence S`: feature workers, seconds between snippets (default 10).
 
-Close the window to stop; the run is saved in
+Every update is saved as the Open Ephys plugin saves it, in
+`<SpikeGLX data folder>\Probe Localizer\<date>_<time>_imec<N>_<run name>\` (`--session-root`
+for another folder): `channels.csv` (the latest estimate, one row per channel: IBL and Allen CCF
+coordinates, Cosmos and Beryl regions with their confidence, the fit of the channel's depth bin),
+`localization.json` (the latest update: plan, model, fit, expected accuracy, trajectory) and
+`updates.csv` (one line per update). Close the window to stop; the run itself (snippets,
+features, every update's positions) is saved in
 `%USERPROFILE%\ephys-atlas\results\realtime\viewer_runs\`.
 
 To try it without a probe, let SpikeGLX play one of your Neuropixels 1.0 recordings as a
@@ -124,12 +132,23 @@ simulated probe, start the run and use the same command.
 
 - A snippet's features take about 25 s per worker; with enough workers the estimate updates
   every 10 s, about 30 s behind the acquisition. With fewer, snippets are skipped so that the
-  estimate always uses recent data. Localizing takes about 1 s from a plan and about 9 s without
+  estimate always uses recent data. Localizing takes about 1 s from a plan and about 20 s without
   one; without a plan, the console lists each update's five candidates (score, position,
   regions) and the window's status line the one kept.
-- The estimate after one snippet is about as good as after five minutes.
-- On 196 held-out IBL insertions (medians): 536 µm from the histology-based alignment, against
-  754 µm for the plan; Cosmos region accuracy 0.74 (plan 0.57), Beryl 0.35 (plan 0.21).
+- The estimate after one snippet is about as good as after five minutes. An update keeps the
+  current estimate unless its search finds a trajectory that explains the features better than
+  the current one, re-scored on the same updated features (the status line then says
+  "estimate kept").
+- The status line shows the estimate's feature fit against its range on held-out IBL insertions,
+  e.g. `fit 0.62 (IBL 0.49-1.22)`, and its expected accuracy at the region level shown, e.g.
+  `Beryl accuracy ~45%` (the mean confidence of the channels in the brain), as the Open Ephys
+  plugin does. A fit well above ~1.3 suggests a recording unlike the IBL ones (noise, another
+  reference or preparation) and a less reliable estimate. The confidences are calibrated on the
+  2026_W45 model's held-out insertions until the 1.0.0 model's are fitted
+  (`scripts\realtime_calibrate_confidence.py`).
+- On 196 held-out IBL insertions (medians, the 2026_W45 model; not yet measured for 1.0.0):
+  536 µm from the histology-based alignment, against 754 µm for the plan; Cosmos region
+  accuracy 0.74 (plan 0.57), Beryl 0.35 (plan 0.21).
 - Without a plan, on 20 of these insertions (medians, before the direction prior): 658 µm from
   the histology, against 485 µm for the search from the plan and 907 µm for the plan itself. It
   is closer to the histology than the plan for 11 of the 20 but more than 1.5 mm off for 4, and
@@ -139,10 +158,11 @@ simulated probe, start the run and use the same command.
 - Plans off by up to ~0.25 mm or 10° cost nothing; a plan 1 mm or more off is only partly
   corrected. From a plan the model assumes the probe is 10-30° from vertical, tip down, as in the
   IBL insertions it was fitted on; without one, 2-35°.
-- The Open Ephys version of the same localizer (a Probe Viewer plugin,
+- The Open Ephys version of the same localizer (the Probe Localizer plugin,
   [`alonsaguy/probe-viewer`](https://github.com/alonsaguy/probe-viewer), branch
-  `realtime-localization`) runs in C++ with the same Pinpoint reader and whole-brain search, but
-  not yet its direction prior (10-30° from vertical) (Neuropixels 1.0 only).
+  `realtime-localization`) runs in C++ from a bundle of the same model
+  (`probe-viewer-localizer-1.0.0.zip`), with the same Pinpoint reader, whole-brain search and
+  direction prior, keep-best rule, fit, confidence and saved files (Neuropixels 1.0 only).
 
 ## Other probes {#other-probes}
 

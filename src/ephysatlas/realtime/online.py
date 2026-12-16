@@ -27,7 +27,9 @@ recorded span. The planned positions given to the pipeline are those of the rows
 
 from __future__ import annotations
 
+import threading
 import time
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from typing import Callable, Optional
@@ -71,6 +73,10 @@ class OnlineConfig:
             ``n_workers`` are submitted at a time and none is dropped.
         localize_every: Localize again after this many new snippets.
         poll_s: Polling interval of the main loop.
+        keep_best: Keep the current estimate when the new search does not find a lower score
+            for the new features (:func:`keep_best`), as the Open Ephys plugin does.
+        whole_brain: :class:`~ephysatlas.realtime.whole_brain.WholeBrainConfig` of the search
+            without a plan (None: its defaults).
     """
 
     cadence_s: float = 10.0
@@ -81,6 +87,8 @@ class OnlineConfig:
     max_in_flight: Optional[int] = None
     localize_every: int = 1
     poll_s: float = 0.1
+    keep_best: bool = True
+    whole_brain: Optional[object] = None
 
 
 @dataclass
@@ -112,6 +120,7 @@ class Update:
     result: object  # AlignmentResult (positions of the localizer's rows)
     snippet_starts: list = field(default_factory=list)
     recorded_xyz: Optional[np.ndarray] = None  # [n, 3] the channels used (source.channels order)
+    quality: Optional[object] = None  # ephysatlas.realtime.quality.Quality of the estimate
 
 
 def _init_worker(threads: int) -> None:
@@ -145,6 +154,103 @@ def _compute_snippet(
     return df, time.perf_counter() - t0
 
 
+def keep_best(
+    localizer,
+    features: np.ndarray,
+    result,
+    incumbent,
+    planned_xyz: Optional[np.ndarray] = None,
+    *,
+    pid: str = "",
+    whole_brain=None,
+):
+    """The new search's result, or the current estimate when it scores at least as well.
+
+    The current estimate (``incumbent``, the previous update's ``AlignmentResult``) is re-scored
+    on the new features with the new search's score, its scale ``c_p`` included: its channel
+    positions are interpolated at the new depth bins (linearly along the channel rows,
+    extrapolated past the end rows) and folded onto the left hemisphere. It stays unless the
+    search found a lower score by more than rounding (``1e-9`` relative), as in the Open Ephys
+    plugin (``EphysOnlyLocalizer::localize``), so the estimate only moves when the data say so.
+
+    Returns the result to use; its ``diagnostics`` get ``kept_incumbent``, ``search_score`` and
+    ``incumbent_score`` (NaN when the current estimate could not be scored).
+    """
+    from dataclasses import replace
+
+    from ephysatlas.alignment.ephys_only import ProbeScore, mirror_left
+    from ephysatlas.hemispheres import MIDLINE_X, mirror_xyz_to_hemisphere
+
+    d = dict(result.diagnostics)
+    search_score = float(d["score"])
+    d.update(kept_incumbent=False, search_score=search_score, incumbent_score=float("nan"))
+    out = replace(result, diagnostics=d)
+    inc = np.asarray(incumbent.channel_xyz, dtype=np.float64)
+    n = len(inc)
+    if n < 2 or n != len(result.channel_xyz) or not np.isfinite(inc).all():
+        return out
+    x = np.asarray(features, dtype=np.float64)
+    prep = localizer._prepare(x, str(pid))
+    bins, scfg = prep["bins"], localizer.score_cfg
+    if planned_xyz is None:
+        from .whole_brain import NoPlanPrior, effective_config
+
+        _, direction = effective_config(localizer, whole_brain)
+        prior = NoPlanPrior(localizer.params["prior"], scfg, direction)
+        ref = prior.reference(None, bins)
+    else:
+        prior = localizer.prior
+        ref = prior.reference(np.asarray(planned_xyz, dtype=np.float64), bins)
+    score = ProbeScore(
+        localizer.grid,
+        prep["wg"],
+        prep["wx"],
+        float(localizer.params["nu"]),
+        float(d.get("temperature_T", localizer.T)),
+        prior,
+        ref,
+        scfg,
+    )
+    score.scale = float(d["c_p"])
+    q = np.asarray(bins.centers_um, dtype=np.float64) / float(scfg.channel_spacing_um)
+    i0 = np.clip(np.floor(q).astype(int), 0, n - 2)
+    t = (q - i0)[:, None]
+    trace_um = mirror_left((inc[i0] * (1.0 - t) + inc[i0 + 1] * t) * 1e6, unit=1e6)
+    comp = {k: float(v[0]) for k, v in score.components(trace_um[None]).items()}
+    inc_score = comp["score"]
+    if not np.isfinite(inc_score):
+        return out
+    d["incumbent_score"] = inc_score
+    if inc_score > search_score + 1e-9 * max(1.0, abs(search_score)):
+        return out
+    chord = trace_um[-1] - trace_um[0]
+    length = float(np.linalg.norm(chord))
+    right = bool(np.median(inc[:, 0]) > MIDLINE_X)
+    trace_m = trace_um * 1e-6
+    d.update(
+        kept_incumbent=True,
+        score=inc_score,
+        likelihood_over_T=comp["lik_over_T"],
+        likelihood_sum=comp["lik_sum"],
+        outside_penalty=comp["outside"],
+        prior=comp["prior"],
+        theta_deg=float(np.degrees(np.arccos(np.clip(abs(chord[2]) / max(length, 1e-12), 0, 1)))),
+        phi_deg=float(np.degrees(np.arctan2(chord[1], chord[0])) % 360.0),
+        length_um=length,
+    )
+    recorded = np.asarray(result.recorded, dtype=np.float64)
+    p_good = localizer.channel_model.confidence(recorded, inc, incumbent.predicted_std)
+    p_good[~np.asarray(result.valid, dtype=bool)] = np.nan
+    return replace(
+        out,
+        channel_xyz=inc.copy(),
+        trace_xyz=mirror_xyz_to_hemisphere(trace_m, 1.0) if right else trace_m,
+        predicted_std=incumbent.predicted_std,
+        p_good=p_good,
+        diagnostics=d,
+    )
+
+
 class OnlinePipeline:
     """Localize a probe from a source as its data arrive.
 
@@ -157,6 +263,10 @@ class OnlinePipeline:
         config: :class:`OnlineConfig`.
         on_update: Called with each :class:`Update` as soon as it is ready.
         pid: Insertion id passed to the localizer ('' for a new recording).
+        session_dir: If given, every update is saved there as the Open Ephys plugin saves it
+            (:func:`ephysatlas.realtime.export.save_update`: ``channels.csv``,
+            ``localization.json``, ``updates.csv``), with ``session_info`` (its keyword
+            arguments: ``probe``, ``stream``, ``plan_file``, ...).
     """
 
     def __init__(
@@ -167,6 +277,8 @@ class OnlinePipeline:
         config: Optional[OnlineConfig] = None,
         on_update: Optional[Callable[[Update], None]] = None,
         pid: str = "",
+        session_dir=None,
+        session_info: Optional[dict] = None,
     ):
         self.source = source
         self.layout = getattr(source, "layout", None)
@@ -180,6 +292,8 @@ class OnlinePipeline:
         self.config = config or OnlineConfig()
         self.on_update = on_update
         self.pid = str(pid)
+        self.session_dir = session_dir
+        self.session_info = dict(session_info or {})
         self.snippets: list[Snippet] = []
         self.updates: list[Update] = []
 
@@ -195,9 +309,22 @@ class OnlinePipeline:
         if self.planned_xyz is None:
             from .whole_brain import localize_without_plan
 
-            result = localize_without_plan(self.localizer, x, pid=self.pid)
+            result = localize_without_plan(
+                self.localizer, x, pid=self.pid, config=cfg.whole_brain
+            )
         else:
             result = self.localizer.localize(x, self.planned_xyz, pid=self.pid)
+        if cfg.keep_best and self.updates:
+            result = keep_best(
+                self.localizer,
+                x,
+                result,
+                self.updates[-1].result,
+                self.planned_xyz,
+                pid=self.pid,
+                whole_brain=cfg.whole_brain,
+            )
+        quality = self._quality(x, result)
         now = time.perf_counter() - t0
         newest = max(used, key=lambda s: s.t_start)
         update = Update(
@@ -216,15 +343,49 @@ class OnlinePipeline:
                 if self.layout is not None
                 else None
             ),
+            quality=quality,
         )
         self.updates.append(update)
+        if self.session_dir is not None:
+            from .export import save_update
+
+            info = {
+                "probe": getattr(self.source, "name", ""),
+                "standard_channels": self.layout is None or bool(self.layout.identity),
+                **self.session_info,
+            }
+            try:
+                save_update(self.session_dir, update, self.localizer, **info)
+            except Exception as e:  # never stop a live run for a file
+                warnings.warn(f"update {update.index} not saved in {self.session_dir}: {e}")
         if self.on_update is not None:
             self.on_update(update)
         return update
 
+    def _quality(self, x: np.ndarray, result):
+        """The estimate's feature fit and channel confidence (:mod:`.quality`); None, with a
+        warning once, when they cannot be computed."""
+        from .quality import estimate_quality
+
+        try:
+            return estimate_quality(self.localizer, x, result, self.planned_xyz)
+        except Exception as e:  # never stop a live run for a diagnostic
+            if not getattr(self, "_quality_warned", False):
+                self._quality_warned = True
+                warnings.warn(f"no fit / confidence for the estimates: {e}", stacklevel=2)
+            return None
+
     def run(self) -> list:
         """Run until the source's data are used up (a replay) or :meth:`stop` (a live source)."""
         cfg, src = self.config, self.source
+        # The region labels of the confidence take ~10 s to build: start now, not at the first
+        # estimate.
+        if getattr(self.localizer, "brain_atlas", None) is not None:
+            from .quality import region_labels
+
+            threading.Thread(
+                target=region_labels, args=(self.localizer.brain_atlas,), daemon=True
+            ).start()
         unlimited = getattr(src, "speed", 1.0) is None
         cap = cfg.n_workers if unlimited else (cfg.max_in_flight or 2 * cfg.n_workers)
         has_lf = bool(getattr(src, "has_lf", True))
@@ -356,6 +517,15 @@ class OnlinePipeline:
                     aggregate_s=u.aggregate_s,
                     localize_s=u.localize_s,
                     score=float(u.result.diagnostics["score"]),
+                    kept_incumbent=bool(u.result.diagnostics.get("kept_incumbent", False)),
+                    feature_fit=u.quality.fit if u.quality is not None else np.nan,
+                    plan_feature_fit=u.quality.plan_fit if u.quality is not None else np.nan,
+                    expected_accuracy_cosmos=(
+                        u.quality.expected_accuracy["Cosmos"] if u.quality is not None else np.nan
+                    ),
+                    expected_accuracy_beryl=(
+                        u.quality.expected_accuracy["Beryl"] if u.quality is not None else np.nan
+                    ),
                 )
                 for u in self.updates
             ]

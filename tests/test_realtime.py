@@ -490,5 +490,82 @@ class TestProbeLayout(unittest.TestCase):
         self.assertLess(float(np.std(lf[1, mid])), 1e-3)
 
 
+class TestQuality(unittest.TestCase):
+    def test_agreement_offsets_as_in_the_plugin(self):
+        from ephysatlas.realtime.quality import Calibration, agreement_offsets_um, shell_radii_um
+
+        off = agreement_offsets_um()
+        self.assertEqual(off.shape, (128, 3))
+        radii = shell_radii_um()
+        # W45 calibration (the plugin's built-in constants): the same radii.
+        self.assertAlmostEqual(radii[0], 160.70381161374527, places=9)
+        self.assertAlmostEqual(radii[-1], 676.1686428258547, places=9)
+        np.testing.assert_allclose(np.linalg.norm(off, axis=1), np.repeat(radii, 16), rtol=1e-12)
+        # offset k: shell k // 16, z = 1 - (2 (k % 16) + 1) / 16 of the unit direction
+        k = 37
+        self.assertAlmostEqual(off[k, 2] / radii[k // 16], 1 - (2 * (k % 16) + 1) / 16, places=12)
+        cal = Calibration(250.0, radii.tolist(), 16, {"cosmos": {"a": 0, "b": 0}}, {})
+        np.testing.assert_allclose(cal.offsets_um(), off)
+
+    def test_region_rows_and_agreement(self):
+        from ephysatlas.realtime.quality import RegionLabels, region_rows
+
+        class Regions:
+            id = np.array([0, 997, 8, -8, 614454277])
+
+        rows = region_rows(Regions, [8, 614454277, 0, -8, 12345])
+        np.testing.assert_array_equal(rows, [2, 4, 0, 3, 0])  # unknown -> void
+        vol = np.zeros((5, 5, 5), dtype=np.uint16)
+        vol[:3] = 2  # region 2 for x <= 100 µm
+        labels = RegionLabels([0.0, 0.0, 0.0], 50.0, {"Cosmos": vol, "Beryl": vol}, Regions)
+        xyz = np.array([[0.0, 100e-6, 100e-6], [200e-6, 100e-6, 100e-6], [np.nan, 0, 0]])
+        np.testing.assert_array_equal(labels.rows(xyz, "Cosmos"), [2, 0, -1])
+        off = np.array([[50.0, 0, 0], [-50.0, 0, 0], [0, 0, 50.0], [150.0, 0, 0]])
+        np.testing.assert_allclose(labels.agreement(xyz, "Cosmos", off), [0.75, 1.0, 0.0])
+
+
+class TestExport(unittest.TestCase):
+    def test_session_folder_name(self):
+        from ephysatlas.realtime.export import session_dir_name
+
+        when = 1765900000.0
+        stamp = __import__("time").strftime("%Y-%m-%d_%H-%M-%S", __import__("time").localtime(when))
+        self.assertEqual(session_dir_name("ProbeA", "ProbeA-AP", when), f"{stamp}_ProbeA-AP")
+        self.assertEqual(session_dir_name("imec0", "run 1|a/b:c", when), f"{stamp}_imec0_run_1_a-b-c")
+        self.assertEqual(session_dir_name("143dd7cf", "", when), f"{stamp}_143dd7cf")
+
+    def test_ccf_matches_iblatlas(self):
+        from ephysatlas.realtime.export import ccf_ap_dv_ml
+
+        np.testing.assert_allclose(ccf_ap_dv_ml([0.0, 0.0, 0.0]), [5400.0, 332.0, 5739.0])
+        np.testing.assert_allclose(ccf_ap_dv_ml([-1000.0, -2000.0, -3000.0]), [7400.0, 3332.0, 4739.0])
+
+
+class TestWholeBrainFallback(unittest.TestCase):
+    def test_no_axes_gives_the_search_without_the_prior(self):
+        import warnings
+
+        from ephysatlas.realtime import whole_brain as wb
+
+        class Loc:
+            fit_dir = Path(tempfile.mkdtemp())
+            model_commit = "nope"
+
+            @property
+            def channel_model(self):
+                raise RuntimeError("no model here")
+
+        with warnings.catch_warnings(record=True):
+            warnings.simplefilter("always")
+            cfg, direction = wb.effective_config(Loc(), wb.WholeBrainConfig())
+        self.assertIsNone(direction)
+        self.assertEqual(cfg.direction_weight, 0.0)
+        self.assertIsNone(cfg.min_angle_deg)
+        self.assertEqual(cfg.n_thetas, 5)
+        cfg0, d0 = wb.effective_config(Loc(), wb.WholeBrainConfig(direction_weight=0.0))
+        self.assertIsNone(d0)
+        self.assertEqual(cfg0.n_thetas, wb.WholeBrainConfig().n_thetas)
+
+
 if __name__ == "__main__":
     unittest.main()

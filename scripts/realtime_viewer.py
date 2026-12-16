@@ -14,7 +14,10 @@ or from the test recording named by ``pid``. Without one (``--sglx`` without ``-
 ``--reference`` also draws the histology alignment of that test recording (never available live).
 A probe other than a Neuropixels 1.0 (e.g. a 2.0, single- or four-shank) is localized one shank at
 a time: ``--shank`` (default the shank with the most channels; :mod:`ephysatlas.realtime.probe`).
-The run's outputs are saved in ``OUT_DIR/<name>_<time>/`` when the window closes.
+Each update is saved as the Open Ephys Probe Localizer saves it (:mod:`ephysatlas.realtime.export`)
+in ``<folder>/Probe Localizer/<date>_<time>_<probe>_<stream>/``, the folder being SpikeGLX's data
+folder live, else ``OUT_DIR`` (``--session-root`` overrides it). The run's own outputs (snippets,
+features, every update's positions) are saved in ``OUT_DIR/<name>_<time>/`` when the window closes.
 
 Usage::
 
@@ -112,6 +115,12 @@ def main():
         help="save the window at the end and close",
     )
     parser.add_argument("--data-root", type=Path, default=DATA_ROOT)
+    parser.add_argument(
+        "--session-root",
+        type=Path,
+        default=None,
+        help="folder of the per-update saves (default: SpikeGLX's data folder live, else OUT_DIR)",
+    )
     args = parser.parse_args()
     if args.pid is None and args.sglx is None:
         parser.error("give a test recording pid, or --sglx (with --plan, or without one)")
@@ -188,8 +197,37 @@ def main():
     print(f"[viewer] {n_workers} feature workers", flush=True)
     config = OnlineConfig(cadence_s=args.cadence, n_workers=n_workers)
 
+    from ephysatlas.realtime.export import FOLDER, session_dir_name
+
+    if args.sglx is not None:
+        probe_name, stream = f"imec{args.probe}", source.run_name()
+        root = args.session_root or Path(source.data_dir() or OUT_DIR)
+        serial = source.serial_number()
+    else:
+        probe_name, stream = args.pid or source.name, "replay"
+        root, serial = args.session_root or OUT_DIR, ""
+    session_info = dict(
+        probe=probe_name,
+        stream=stream,
+        serial_number=serial,
+        plan_file=str(plan_file or ""),
+        plan_probe=str(args.plan_probe or ""),
+        plan_format=plan_doc.get("source", "") if plan is not None else "",
+    )
+
     def make_pipeline(on_update):
-        return OnlinePipeline(source, localizer, plan, config, on_update=on_update)
+        # A new session folder for every start (as the plugin's Localize ... Reset).
+        session = root / FOLDER / session_dir_name(probe_name, stream)
+        print(f"[viewer] saving every update in {session}", flush=True)
+        return OnlinePipeline(
+            source,
+            localizer,
+            plan,
+            config,
+            on_update=on_update,
+            session_dir=session,
+            session_info=session_info,
+        )
 
     title = f"Ephys-only localization ({label})" + (
         f" - {args.pid}" if args.pid else ""

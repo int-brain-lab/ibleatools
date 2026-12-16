@@ -30,12 +30,31 @@ def _region_rgb(brain_atlas, xyz_m: np.ndarray, mapping: str = "Cosmos") -> tupl
     """``([C, 3] uint8 colours, [C] acronyms)`` of the regions at ``xyz_m``."""
     from ephysatlas.alignment.geometry import region_ids
 
-    idx = region_ids(
-        brain_atlas, np.nan_to_num(np.asarray(xyz_m, dtype=float)), mapping
+    from .quality import region_rows
+
+    idx = region_rows(
+        brain_atlas.regions,
+        region_ids(brain_atlas, np.nan_to_num(np.asarray(xyz_m, dtype=float)), mapping),
     )
     return brain_atlas.regions.rgb[idx].astype(np.uint8), brain_atlas.regions.acronym[
         idx
     ]
+
+
+def _quality_text(quality, level: str) -> str:
+    """`` | fit 0.62 (IBL 0.49-1.22), Cosmos accuracy ~81%`` as the Open Ephys plugin shows it
+    (the held-out range is the 10th-90th percentile; '' without a quality)."""
+    if quality is None or not np.isfinite(quality.fit):
+        return ""
+    ref = quality.fit_reference or {}
+    text = f" | fit {quality.fit:.2f}"
+    if "p10" in ref and "p90" in ref:
+        text += f" (IBL {ref['p10']:.2f}-{ref['p90']:.2f})"
+    level = level if level in quality.expected_accuracy else "Beryl"  # Allen: the finest level
+    acc = quality.expected_accuracy.get(level)
+    if acc is not None and np.isfinite(acc):
+        text += f", {level} accuracy ~{100 * acc:.0f}%"
+    return text
 
 
 class LocalizationViewer:
@@ -405,10 +424,11 @@ class LocalizationViewer:
                 + (f", moved {d_plan:.0f} µm" if np.isfinite(d_plan) else "")
             )
             self._print_candidates(u)
+        kept = " (estimate kept)" if u.result.diagnostics.get("kept_incumbent") else ""
         self.status.setText(
             f"Update {u.index + 1}: {u.n_snippets} snippets, data up to {u.acquired_s:.0f} s | "
-            f"latency {u.latency_s:.1f} s (localization {u.localize_s:.1f} s) | "
-            f"{versus_text}{ref}"
+            f"latency {u.latency_s:.1f} s (localization {u.localize_s:.1f} s){kept} | "
+            f"{versus_text}{ref}{_quality_text(u.quality, self.mapping_choice.currentText())}"
         )
 
     def _print_candidates(self, u) -> None:

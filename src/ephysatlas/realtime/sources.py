@@ -306,6 +306,37 @@ class SpikeGLXSource:
     def stop(self) -> None:
         pass  # the SpikeGLX run is the experimenter's
 
+    def _string(self, call, *args) -> str:
+        from ctypes import byref, c_char_p
+
+        out = c_char_p()
+        try:
+            ok = call(byref(out), self.h, *args)
+        except Exception:  # an SDK without the call
+            return ""
+        return out.value.decode(errors="replace") if ok and out.value else ""
+
+    def data_dir(self) -> str:
+        """SpikeGLX's main data folder ('' if it cannot be read)."""
+        return self._string(self._sglx.c_sglx_getDataDir, 0)
+
+    def run_name(self) -> str:
+        """The current run's name ('' if it cannot be read)."""
+        return self._string(self._sglx.c_sglx_getRunName)
+
+    def serial_number(self) -> str:
+        """The probe's serial number ('' if it cannot be read)."""
+        from ctypes import byref, c_char_p, c_int
+
+        slot, sn = c_int(), c_char_p()
+        try:
+            ok = self._sglx.c_sglx_getStreamSN(
+                byref(slot), byref(sn), self.h, self.JS_IMEC, self.ip
+            )
+        except Exception:
+            return ""
+        return sn.value.decode(errors="replace") if ok and sn.value else ""
+
     def close(self) -> None:
         self._sglx.c_sglx_close(self.h)
         self._sglx.c_sglx_destroyHandle(self.h)

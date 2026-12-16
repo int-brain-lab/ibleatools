@@ -28,9 +28,11 @@ with the localizer's fit (``fit_dir/train_axes.npz``, :func:`training_axes`). ``
 mice of LFPformer (Dey et al., NeurIPS 2026), mean channel distance 1,190 -> 1,170 µm. On their
 119 test probes the mean went from 1,083 to 963 µm, the median angle between the found and the
 true axis from 20° to 8°, and the probes more than 30° off from 25 to 2. ``direction_weight=0``
-with ``min_angle_deg=10, max_angle_deg=30, n_thetas=5`` is the search without it (as in the Open
-Ephys plugin, ``Source/Localization/Realtime/EphysOnlyLocalizer.cpp``, which has no direction
-prior yet).
+with ``min_angle_deg=10, max_angle_deg=30, n_thetas=5`` (:data:`NO_DIRECTION_PRIOR`) is the search
+without it, used when the training axes are not available. The Open Ephys plugin
+(``Source/Localization/Realtime/EphysOnlyLocalizer.cpp``) runs the same search from its bundle's
+``whole_brain`` settings and ``train_axes.npy`` (:mod:`ephysatlas.realtime.bundle`), and the search
+without the prior for a bundle that has none.
 
 Without a plan the hemisphere cannot be told: positions are given in the left one.
 """
@@ -56,7 +58,9 @@ from ephysatlas.alignment.ephys_only import (
     anneal,
     channel_positions,
     joint_angles_deg,
+    left_x_um,
     mad,
+    mirror_left,
     outside_penalty,
     plan_axis_um,
     plan_neighbourhood_traces,
@@ -88,6 +92,23 @@ class WholeBrainConfig:
     min_seed_distance_um: float = 1000.0
     points_per_chunk: int = 60_000  # bin points scored at a time by a thread (memory)
     threads: int = 4  # scan threads (the feature workers of the online pipeline keep the rest)
+
+
+# The search without the direction prior: the range of the localizer's annealer, 5 angles.
+NO_DIRECTION_PRIOR = dict(direction_weight=0.0, min_angle_deg=None, max_angle_deg=None, n_thetas=5)
+
+
+def effective_config(localizer, config: Optional[WholeBrainConfig] = None):
+    """``(config, direction prior or None)`` of a search: ``config`` with its direction prior, or,
+    when that needs the training axes and they are not available, the search without it
+    (:data:`NO_DIRECTION_PRIOR`, with a warning)."""
+    cfg = config or WholeBrainConfig()
+    if cfg.direction_weight <= 0:
+        return cfg, None
+    direction = _direction_prior(localizer, cfg.direction_weight)
+    if direction is None:
+        return replace(cfg, **NO_DIRECTION_PRIOR), None
+    return cfg, direction
 
 
 def training_axes(localizer, dataset=None) -> np.ndarray:
@@ -166,8 +187,9 @@ def _direction_prior(localizer, weight: float) -> Optional[DirectionPrior]:
             _DIRECTION_CACHE[key] = DirectionPrior.for_localizer(localizer, weight)
         except Exception as e:  # no cached axes and no feature release on this machine
             warnings.warn(
-                f"whole-brain search without the direction prior ({e}): put the model's "
-                f"{AXES_FILE} in {localizer.fit_dir} (whole_brain.training_axes writes it)",
+                f"whole-brain search without the direction prior, over 10-30° from vertical "
+                f"({e}): put the model's {AXES_FILE} in {localizer.fit_dir} "
+                "(whole_brain.training_axes writes it)",
                 stacklevel=3,
             )
             _DIRECTION_CACHE[key] = None
@@ -314,7 +336,7 @@ def whole_brain_seeds(
 
     def score_chunk(c0: int) -> None:
         pts = centres[c0 : c0 + per, None, None, :] + rel[None]  # [n, D, B, 3]
-        pts[..., 0] = -np.abs(pts[..., 0])
+        pts = mirror_left(pts, unit=1e6)
         n = pts.shape[0]
         ids, w, d_nn = _locate(grid, pts.reshape(-1, 3), scfg.out_free_um)
         g = np.einsum("nk,nkf->nf", w, wg[ids]).reshape(n, n_d, n_b, F)
@@ -337,7 +359,7 @@ def whole_brain_seeds(
             break
         ci, di = divmod(int(idx), n_d)
         trace = centres[ci] + rel[di]
-        trace[:, 0] = -np.abs(trace[:, 0])
+        trace = mirror_left(trace, unit=1e6)
         if any(
             np.linalg.norm(trace - t, axis=1).mean() < cfg.min_seed_distance_um
             for t in taken
@@ -346,7 +368,7 @@ def whole_brain_seeds(
         taken.append(trace)
         seeds.append(
             TraceParams(
-                x=-abs(float(centres[ci, 0])),
+                x=left_x_um(centres[ci, 0]),
                 y=float(centres[ci, 1]),
                 z=float(centres[ci, 2]),
                 theta=angles[di][0],
@@ -378,7 +400,8 @@ def localize_without_plan(
         progress: ``progress(fraction, message)`` callback.
         direction: The :class:`DirectionPrior` to use; by default the localizer's
             (:meth:`DirectionPrior.for_localizer`) with ``config.direction_weight``, none when that
-            is 0 (or, with a warning, when the training axes are not available).
+            is 0. When the training axes are not available, the search without the prior
+            (:func:`effective_config`, with a warning).
 
     Returns:
         AlignmentResult: ``method="ephys_only_no_plan"``, positions in the left hemisphere.
@@ -393,9 +416,9 @@ def localize_without_plan(
     """
     t0 = time.time()
     cfg = config or WholeBrainConfig()
+    if direction is None:
+        cfg, direction = effective_config(localizer, cfg)
     scfg, acfg = localizer.score_cfg, search_anneal_config(localizer, cfg)
-    if direction is None and cfg.direction_weight > 0:
-        direction = _direction_prior(localizer, cfg.direction_weight)
     recorded = np.asarray(features, dtype=np.float64)
     report(progress, 0.0, "Whole-brain search: preparing the probe")
     prep = localizer._prepare(recorded, str(pid))
