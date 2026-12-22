@@ -189,6 +189,29 @@ cosmos_id = ba.regions.id[region_ids(ba, result.channel_xyz, mapping="Cosmos")]
 `ephysatlas.alignment.localize_ephys_only` searches the brain for the trajectory that best
 explains the recording. All three methods are in the [alignment API](../api/index.qmd#alignment).
 
+A probe that was not inserted all the way has its top channels outside the brain. Both methods
+place every channel in the brain unless they are given `outside_brain`, which lets channels whose
+recording looks like saline or air stay above the brain surface:
+
+```python
+from ephysatlas.alignment import EphysOnlyLocalizer, OutsideBrain, load_outside_detector
+from ephysatlas.alignment.outside_brain import deepest_pick
+
+# Fitted once per model on its training insertions (fit_outside_detector), then read back
+detector = load_outside_detector(model)
+outside = OutsideBrain(detector, ba)
+result = align_histology(model, recorded, trace, pid=pid, outside_brain=outside,
+                         tip_xyz=deepest_pick(picks))
+
+# Ephys-only: depth bins whose channels look outside may lie above the brain
+localizer = EphysOnlyLocalizer(model, ba, outside_brain=outside)
+located = localizer.localize(recorded, planned_xyz, pid=pid)
+```
+
+`result.diagnostics["placed_outside"]` marks the channels placed outside the brain; their
+`channel_xyz` lie on the track's extension above the brain surface.
+`located.diagnostics["bins_outside"]` counts the depth bins placed outside the brain.
+
 For atlas coordinates, mappings and slices, see the IBL notebooks on
 [working with the atlas](https://docs.internationalbrainlab.org/notebooks_external/atlas_working_with_ibllib_atlas.html)
 and [atlas mapping](https://docs.internationalbrainlab.org/notebooks_external/atlas_mapping.html).

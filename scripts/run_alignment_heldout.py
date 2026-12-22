@@ -15,6 +15,7 @@ Interrupted runs resume. Needs ONE credentials the first time (feature tables, h
 Usage::
 
     python scripts/run_alignment_heldout.py
+    python scripts/run_alignment_heldout.py --outside-brain   # -> heldout_<tag>_outside_brain
     python scripts/run_alignment_heldout.py --methods histology histology_unit --trace human
 """
 
@@ -82,6 +83,11 @@ def main():
     parser.add_argument("--figures", action="store_true", default=SAVE_FIGURES)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument(
+        "--outside-brain",
+        action="store_true",
+        help="let channels lie outside the brain (ephysatlas.alignment.outside_brain)",
+    )
+    parser.add_argument(
         "--limit", type=int, default=None, help="only the first N insertions"
     )
     args = parser.parse_args()
@@ -92,6 +98,10 @@ def main():
     out_dir = args.out_dir or (
         OUT_DIR if args.trace == "picks" else OUT_DIR.with_name(OUT_DIR.name + "_human")
     )
+    if (
+        args.outside_brain and args.out_dir is None
+    ):  # never mixed with the published rows
+        out_dir = out_dir.with_name(out_dir.name + "_outside_brain")
     pids = split_pids(
         ChannelModel(args.channel_model, args.channel_revision), args.split
     )
@@ -111,6 +121,7 @@ def main():
             save_figures=args.figures,
             overwrite=args.overwrite,
             limit=args.limit,
+            outside_brain=args.outside_brain,
         ),
         split_of={p: args.split for p in pids},
     )

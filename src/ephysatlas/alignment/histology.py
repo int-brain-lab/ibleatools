@@ -7,6 +7,10 @@ vectors), and dynamic time warping finds the cheapest monotonic channel -> trace
 with open ends, free diagonal steps and penalised stretching/compression. If the warped path
 covers too little of the probe, the best rigid shift is used instead. This is the method of the
 paper's automated alignment and of the alignment GUI.
+
+With ``outside_brain`` (:class:`~ephysatlas.alignment.outside_brain.OutsideBrain`) channels may
+also be placed above the brain: the trace is extended upwards and a channel's cost depends on the
+evidence that it is outside the brain (see :mod:`.outside_brain`).
 """
 
 from __future__ import annotations
@@ -149,6 +153,9 @@ def align_histology(
     min_overlap_fraction: float = MIN_OVERLAP_FRACTION,
     predicted_trace_std: Optional[np.ndarray] = None,
     progress: Optional[ProgressCallback] = None,
+    outside_brain=None,
+    tip_xyz: Optional[np.ndarray] = None,
+    channel_spacing_um: float = 10.0,
 ) -> AlignmentResult:
     """Align a probe's recorded channels to a histology trace.
 
@@ -170,11 +177,23 @@ def align_histology(
         predicted_trace_std: ``[L, F]`` standardised predictions along the trace, if already
             computed (reused by the channel + unit variant).
         progress: ``progress(fraction, message)`` callback.
+        outside_brain: :class:`~ephysatlas.alignment.outside_brain.OutsideBrain`, to let channels
+            lie outside the brain (``dtw_penalty_scale`` is then the median cost over the traced
+            track, as published).
+        tip_xyz: The deepest histology pick (m): the prior on where the probe's tip is and which
+            channels are above the brain (``outside_brain`` only; without it the detector alone
+            decides, with no tip term).
+        channel_spacing_um: Probe length per channel row (10 µm for Neuropixels 1.0, 7.5 µm for
+            2.0), for the geometric prior of ``outside_brain``.
 
     Returns:
         AlignmentResult: with ``cost_matrix`` / ``path``, and in ``diagnostics`` the trace
         predictions (``predicted_trace_std``), the channel -> trace map (``channel_to_trace``),
         ``j_start`` / ``j_end``, the warping total cost and whether the rigid fallback was used.
+        With ``outside_brain``: ``trace_xyz`` is the extended trace, and ``diagnostics`` adds
+        ``n_extension`` (samples added above the trace), ``p_outside`` (per channel, detector
+        and geometric prior combined), ``p_outside_detector``, ``j_tip`` and
+        ``placed_outside`` (channels on a sample outside the brain).
     """
     t0 = time.time()
     recorded = np.asarray(recorded, dtype=np.float64)
@@ -207,6 +226,28 @@ def align_histology(
         recorded_std[valid][:, feats], predicted_trace_std[:, feats]
     )
     c = feature_cost if cost is None else np.asarray(cost, dtype=np.float64)
+    if outside_brain is not None:
+        return _align_outside(
+            channel_model,
+            recorded,
+            recorded_std,
+            valid,
+            trace_xyz,
+            predicted_trace_std,
+            c,
+            feature_cost,
+            outside_brain,
+            tip_xyz,
+            channel_spacing_um,
+            pid=pid,
+            method=method,
+            min_overlap_fraction=min_overlap_fraction,
+            dtw_vertical_penalty=dtw_vertical_penalty,
+            dtw_horizontal_penalty=dtw_horizontal_penalty,
+            progress=progress,
+            timings=timings,
+            t0=t0,
+        )
 
     report(progress, 0.65, "Dynamic time warping")
     t1 = time.time()
@@ -263,6 +304,131 @@ def align_histology(
             total_cost=float(total),
             rigid_fallback=bool(rigid),
             dtw_penalty_scale=dtw_penalty_scale,
+        ),
+        timings=timings,
+    )
+
+
+def _align_outside(
+    channel_model,
+    recorded,
+    recorded_std,
+    valid,
+    trace_xyz,
+    predicted_trace_std,
+    cost,
+    feature_cost,
+    outside_brain,
+    tip_xyz,
+    channel_spacing_um,
+    *,
+    pid,
+    method,
+    min_overlap_fraction,
+    dtw_vertical_penalty,
+    dtw_horizontal_penalty,
+    progress,
+    timings,
+    t0,
+) -> AlignmentResult:
+    """:func:`align_histology` with channels allowed outside the brain (see :mod:`.outside_brain`)."""
+    from . import outside_brain as ob
+
+    cfg = outside_brain.config
+    trace = np.asarray(trace_xyz, dtype=np.float64)
+    step = float(np.median(np.linalg.norm(np.diff(trace, axis=0), axis=1)) * 1e6)
+    step = step if np.isfinite(step) and step > 0 else ob.TRACE_STEP_UM
+    trace_ext, n_ext = ob.extend_trace(trace, cfg.extension_um, step)
+    inside = outside_brain.inside_brain(trace)
+    report(progress, 0.6, "Detecting channels outside the brain")
+    p_det = outside_brain.p_outside(recorded_std)
+    p = p_det
+    j_tip = None
+    if tip_xyz is not None:
+        j_tip = ob.tip_index(trace_ext, tip_xyz)
+        if cfg.histology_geometry:
+            ib = np.flatnonzero(inside)
+            j_surface = (ib[0] if len(ib) else 0) + n_ext
+            prior = ob.histology_geometry_prior(
+                len(recorded),
+                valid,
+                j_tip,
+                j_surface,
+                channel_spacing_um / step,
+                cfg.geometry_ramp_um / step,
+            )
+            p = ob.combine(p_det, prior)
+    c = ob.outside_cost(
+        cost,
+        p[valid],
+        inside,
+        n_ext,
+        cfg.weight,
+        j_tip=j_tip,
+        tip_offset_samples=cfg.tip_offset_um / step,
+        tip_tolerance_samples=cfg.tip_tolerance_um / step,
+        tip_lambda=cfg.tip_lambda * step / 10.0,
+    )
+    report(progress, 0.65, "Dynamic time warping")
+    t1 = time.time()
+    j_start, j_end, path, total = dynamic_time_warping(
+        c,
+        lam_d=0.0,
+        lam_u=dtw_vertical_penalty,
+        lam_l=dtw_horizontal_penalty,
+        open_begin=True,
+    )
+    rigid = (j_end - j_start + 1) < int(min_overlap_fraction * int(valid.sum()))
+    if rigid:
+        j_start, j_end, path = ob.rigid_from_cost(c)
+    timings["dtw"] = time.time() - t1
+    channel_to_trace = path_to_channel_map(path, valid, len(trace_ext))
+    channel_xyz = trace_ext[channel_to_trace]
+    pred_ext = np.vstack(
+        [
+            np.full((n_ext, predicted_trace_std.shape[1]), np.nan),
+            predicted_trace_std,
+        ]
+    )
+    predicted_std = pred_ext[channel_to_trace]
+    inside_ext = np.concatenate([np.zeros(n_ext, bool), inside])
+    ib = np.flatnonzero(inside_ext)
+    inner = np.zeros(len(trace_ext), bool)
+    if len(ib):
+        inner[ib[0] : ib[-1] + 1] = True
+    report(progress, 0.85, "Scoring alignment confidence")
+    p_good = channel_model.confidence(recorded, channel_xyz, predicted_std)
+    p_good[~valid] = np.nan
+    timings["total"] = time.time() - t0
+    report(progress, 1.0, "Histology-based alignment done")
+    return AlignmentResult(
+        method=method,
+        pid=str(pid),
+        channel_xyz=channel_xyz,
+        recorded=recorded,
+        predicted_std=predicted_std,
+        recorded_std=recorded_std,
+        p_good=p_good,
+        valid=valid,
+        trace_xyz=trace_ext,
+        feature_names=list(channel_model.features),
+        cost_matrix=c.astype(np.float32),
+        path=np.asarray(path, dtype=int),
+        diagnostics=dict(
+            predicted_trace_std=pred_ext.astype(np.float32),
+            feature_cost=np.asarray(feature_cost, dtype=np.float32),
+            channel_to_trace=channel_to_trace,
+            j_start=int(j_start),
+            j_end=int(j_end),
+            total_cost=float(total),
+            rigid_fallback=bool(rigid),
+            dtw_penalty_scale="median",
+            n_extension=int(n_ext),
+            p_outside=p.astype(np.float32),
+            p_outside_detector=p_det.astype(np.float32),
+            j_tip=-1 if j_tip is None else int(j_tip),
+            placed_outside=~inner[channel_to_trace],
+            outside_weight=float(cfg.weight),
         ),
         timings=timings,
     )

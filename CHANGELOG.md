@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `alignment.outside_brain`: alignment and localization that let channels lie outside the brain, for probes not inserted all the way. `OutsideDetector` (probability that a channel is outside, from the recording: a logistic regression on the channel model's standardized features and their running median along the probe, trained on the lab alignments of the model's training insertions; `fit_outside_detector`, `load_outside_detector`, saved as `outside_detector.json` in the ephys-only fit directory) and `OutsideBrain` / `OutsideBrainConfig` (settings chosen on development probes). Opt-in: `align_histology(..., outside_brain=, tip_xyz=, channel_spacing_um=)`, `EphysOnlyLocalizer(..., outside_brain=)`, `RunSettings(outside_brain=True)`, and `--outside-brain` in `scripts/run_alignment_heldout.py` and `scripts/run_alignment_dataset.py` (results in a separate `*_outside_brain` folder). Without it the published methods are unchanged.
+
 ## [1.1.1] - 2026-12-12
 
 ### Added

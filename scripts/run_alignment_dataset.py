@@ -62,6 +62,11 @@ def main():
     parser.add_argument("--figures", action="store_true", default=SAVE_FIGURES)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument(
+        "--outside-brain",
+        action="store_true",
+        help="let channels lie outside the brain (ephysatlas.alignment.outside_brain)",
+    )
+    parser.add_argument(
         "--limit", type=int, default=None, help="only the first N insertions"
     )
     args = parser.parse_args()
@@ -80,6 +85,10 @@ def main():
         for p in split[key]
     }
     pids = ChannelDataset.load(args.vintage, exclude_pids=[]).pids.tolist()
+    if (
+        args.outside_brain and args.out_dir == OUT_DIR
+    ):  # never mixed with the published rows
+        args.out_dir = OUT_DIR.with_name(OUT_DIR.name + "_outside_brain")
     print(f"[alignment] {len(pids)} insertions -> {args.out_dir}")
     csv_path = run_alignments(
         pids,
@@ -96,6 +105,7 @@ def main():
             overwrite=args.overwrite,
             limit=args.limit,
             exclude_pids=[],
+            outside_brain=args.outside_brain,
         ),
         split_of={p: split_of.get(p, "excluded") for p in pids},
     )

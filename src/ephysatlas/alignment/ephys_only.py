@@ -769,6 +769,9 @@ class ProbeScore:
         self.nu, self.T = float(nu), float(T)
         self.prior, self.prior_ref, self.cfg = prior, prior_ref, cfg
         self.scale = 1.0
+        # Channels outside the brain (``outside_brain``): ``inside`` (points µm -> bool),
+        # ``p_bin`` [B] and the weight ``A``; None for the published score.
+        self.outside: Optional[dict] = None
 
     def components(self, traces_um: np.ndarray) -> dict:
         """``lik_sum``, ``outside``, ``lik_over_T``, ``prior``, ``raw`` (= S) and ``score``
@@ -781,10 +784,26 @@ class ProbeScore:
         lik = (0.5 * (self.nu + self.wx.shape[1]) * np.log1p(m / (self.nu - 2.0))).sum(
             axis=1
         )
-        outside = self.cfg.lambda_out * outside_penalty(d_nn, self.cfg).reshape(
-            n, b
-        ).sum(axis=1)
-        lik_over_T = (lik + outside) / self.T
+        if self.outside is not None:
+            # A bin inside the brain: likelihood + lattice term + A (-log(1 - p_b)); a bin
+            # outside: A (-log p_b) only.
+            t = 0.5 * (self.nu + self.wx.shape[1]) * np.log1p(m / (self.nu - 2.0))
+            pen = self.cfg.lambda_out * outside_penalty(d_nn, self.cfg).reshape(n, b)
+            inside = self.outside["inside"](tr.reshape(-1, 3)).reshape(n, b)
+            pb, A = self.outside["p_bin"][None, :], float(self.outside["A"])
+            cost = np.where(
+                inside,
+                (t + pen) / self.T + A * -np.log1p(-pb),
+                np.broadcast_to(A * -np.log(pb), (n, b)),
+            )
+            lik = np.where(inside, t, 0.0).sum(axis=1)
+            outside = np.where(inside, pen, 0.0).sum(axis=1)
+            lik_over_T = cost.sum(axis=1)
+        else:
+            outside = self.cfg.lambda_out * outside_penalty(d_nn, self.cfg).reshape(
+                n, b
+            ).sum(axis=1)
+            lik_over_T = (lik + outside) / self.T
         prior = self.prior.evaluate(tr, self.prior_ref)
         raw = lik_over_T + prior
         raw = np.where(
@@ -1078,6 +1097,9 @@ class EphysOnlyLocalizer:
         seed: Base seed of the restarts' random streams (restart r uses ``seed + 1000003 r``).
         progress: ``progress(fraction, message)`` callback for the first use, when the lattice
             predictions are computed and the fit runs.
+        outside_brain: :class:`~ephysatlas.alignment.outside_brain.OutsideBrain`, to let depth
+            bins lie outside the brain (see :mod:`.outside_brain`); None for the published
+            method.
         **overrides: Any field of :class:`ScoreConfig` or :class:`AnnealConfig`, e.g.
             ``temperature_T=20``.
     """
@@ -1091,9 +1113,11 @@ class EphysOnlyLocalizer:
         n_restarts: int = 10,
         seed: int = 0,
         progress: Optional[ProgressCallback] = None,
+        outside_brain=None,
         **overrides,
     ):
         self.channel_model = channel_model
+        self.outside_brain = outside_brain
         self.brain_atlas = brain_atlas
         self.n_restarts = int(n_restarts)
         self.seed = int(seed)
@@ -1279,6 +1303,49 @@ class EphysOnlyLocalizer:
             wg=self.lattice_for(pid) if wg is None else wg,
         )
 
+    def _outside_terms(
+        self, recorded: np.ndarray, planned_xyz: np.ndarray, prep: dict, T: float
+    ) -> tuple[dict, dict]:
+        """The per-probe terms of the outside-aware score: bin probabilities and the weight."""
+        from . import outside_brain as ob
+
+        cfg = self.outside_brain.config
+        p_det = self.outside_brain.p_outside(self.channel_model.standardize(recorded))
+        p = p_det
+        if cfg.plan_geometry:
+            inside_plan = self.outside_brain.inside_brain(planned_xyz)
+            p = ob.combine(
+                p_det,
+                ob.plan_geometry_prior(
+                    inside_plan, self.score_cfg.channel_spacing_um, cfg.plan_ramp_um
+                ),
+            )
+        p_bin = ob.bin_probabilities(p, prep["bins"].channel_idx)
+        wx, wg = prep["wx"], prep["wg"]
+        m = (
+            (wx**2).sum(axis=1)[:, None]
+            + (wg**2).sum(axis=1)[None, :]
+            - 2.0 * (wx @ wg.T)
+        )
+        nu = float(self.params["nu"])
+        nll = 0.5 * (nu + wx.shape[1]) * np.log1p(np.maximum(m, 0.0) / (nu - 2.0))
+        u = float(np.median(nll)) / float(T)
+        terms = dict(
+            inside=lambda pts_um: self.outside_brain.inside_brain(
+                np.asarray(pts_um, dtype=np.float64) * 1e-6
+            ),
+            p_bin=p_bin,
+            A=cfg.ephys_only_weight * u,
+        )
+        info = dict(
+            outside_unit_u=u,
+            outside_weight=float(cfg.ephys_only_weight),
+            p_outside=p.astype(np.float32),
+            p_outside_detector=p_det.astype(np.float32),
+            p_outside_bin=p_bin.astype(np.float32),
+        )
+        return terms, info
+
     def bin_likelihood_maps(
         self, features: np.ndarray, *, pid: str = ""
     ) -> tuple[np.ndarray, np.ndarray]:
@@ -1335,6 +1402,11 @@ class EphysOnlyLocalizer:
             cfg,
         )
 
+        outside_info = {}
+        if self.outside_brain is not None:
+            score.outside, outside_info = self._outside_terms(
+                recorded, planned_xyz, prep, T
+            )
         seed, z_sign = planned_seed(planned_xyz, acfg)
         seed_trace, _ = trace_points(seed, bins.centers_um, z_sign, acfg)
         # Search scale c_p = K / MAD(S) over seeded trajectories around the planned seed.
@@ -1441,7 +1513,12 @@ class EphysOnlyLocalizer:
             theta_deg=float(final.params.theta),
             phi_deg=float(final.params.phi),
             length_um=float(final.params.length),
+            **outside_info,
         )
+        if score.outside is not None:
+            diagnostics["bins_outside"] = int(
+                (~score.outside["inside"](final.trace_um[None].reshape(-1, 3))).sum()
+            )
         if record_history:
             hist = [res.history for res in restarts]
             diagnostics.update(
