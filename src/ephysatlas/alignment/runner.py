@@ -57,6 +57,11 @@ class RunSettings:
         ephys_only_kwargs: Keyword arguments for :func:`.ephys_only.localize_ephys_only`.
         exclude_pids: Insertions the dataset leaves out (None: the QC filter's default; an empty
             list keeps every insertion, e.g. to align the whole release).
+        outside_brain: Let channels lie outside the brain (:mod:`.outside_brain`) in
+            ``histology`` and ``ephys_only`` (``histology_unit`` keeps the published channel
+            cost). The detector is read from the localizer's fit directory, or fitted on the
+            release's training insertions and saved there.
+        outside_brain_config: Fields of :class:`.outside_brain.OutsideBrainConfig` to change.
     """
 
     out_dir: Path
@@ -74,6 +79,8 @@ class RunSettings:
     limit: Optional[int] = None
     ephys_only_kwargs: dict = field(default_factory=dict)
     exclude_pids: Optional[list] = None
+    outside_brain: bool = False
+    outside_brain_config: dict = field(default_factory=dict)
 
 
 def _done(csv_path: Path) -> set:
@@ -140,11 +147,37 @@ def run_alignments(
     dataset = ChannelDataset.load(settings.vintage, exclude_pids=settings.exclude_pids)
     brain_atlas = AllenAtlas()
     traces = HistologyTraces()
+    outside = None
+    if settings.outside_brain:
+        from . import outside_brain as ob
+        from .ephys_only import default_fit_dir
+
+        fit_dir = Path(
+            settings.ephys_only_kwargs.get("fit_dir")
+            or default_fit_dir(channel_model.model_commit)
+        )
+        if (fit_dir / ob.DETECTOR_FILE).exists():
+            detector = ob.load_outside_detector(channel_model, fit_dir)
+        else:
+            print(
+                "[alignment] fitting the outside-brain detector on the training insertions"
+            )
+            detector = ob.fit_outside_detector(
+                channel_model, dataset, brain_atlas, fit_dir=fit_dir
+            )
+        outside = ob.OutsideBrain(
+            detector,
+            brain_atlas,
+            ob.OutsideBrainConfig(**settings.outside_brain_config),
+        )
     if "ephys_only" in settings.methods:
         from .ephys_only import EphysOnlyLocalizer
 
         localizer = EphysOnlyLocalizer(
-            channel_model, brain_atlas, **settings.ephys_only_kwargs
+            channel_model,
+            brain_atlas,
+            outside_brain=outside,
+            **settings.ephys_only_kwargs,
         )
 
     pids = [str(p) for p in pids]
@@ -173,24 +206,37 @@ def run_alignments(
             t0 = time.time()
             try:
                 if method in ("histology", "histology_unit"):
-                    if settings.trace == "picks":
-                        trace = traces.trace(pid, brain_atlas)
-                        if trace is None:
-                            raise RuntimeError("no histology picks for this insertion")
-                    else:
-                        from .geometry import histology_track, valid_xyz_mask
+                    from .geometry import histology_track, valid_xyz_mask
 
-                        human = probe["human_xyz"]
-                        trace = histology_track(
-                            human[valid_xyz_mask(human)], brain_atlas
-                        )
-                    if channel_result is None:
-                        channel_result = align_histology(
-                            channel_model, probe["features"], trace, pid=pid
-                        )
-                    if method == "histology":
-                        result = channel_result
+                    if settings.trace == "picks":
+                        picks = traces.picks(pid)
+                        if picks is None:
+                            raise RuntimeError("no histology picks for this insertion")
+                        trace = histology_track(picks, brain_atlas)
                     else:
+                        human = probe["human_xyz"]
+                        picks = human[valid_xyz_mask(human)]
+                        trace = histology_track(picks, brain_atlas)
+                    if method == "histology" and outside is not None:
+                        # The outside-aware alignment; the unit variant keeps the published
+                        # channel alignment as its starting point.
+                        from .outside_brain import deepest_pick
+
+                        result = align_histology(
+                            channel_model,
+                            probe["features"],
+                            trace,
+                            pid=pid,
+                            outside_brain=outside,
+                            tip_xyz=deepest_pick(picks),
+                        )
+                    else:
+                        if channel_result is None:
+                            channel_result = align_histology(
+                                channel_model, probe["features"], trace, pid=pid
+                            )
+                        result = channel_result
+                    if method == "histology_unit":
                         from .unit_cost import align_histology_with_units
 
                         _, result = align_histology_with_units(

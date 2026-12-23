@@ -10,6 +10,10 @@ Three ways to place a Neuropixels probe's recording channels in the brain:
   histology: search the brain for the trajectory whose predicted features best explain the
   recording (Student-t likelihood + planned-trajectory prior).
 
+Both histology methods and the ephys-only localizer take ``outside_brain``
+(:class:`OutsideBrain`, :mod:`.outside_brain`) to let channels lie outside the brain when the
+recording says so, instead of pulling a partly inserted probe deeper.
+
 All return an :class:`AlignmentResult`, scored against a reference alignment by
 :func:`alignment_metrics` and drawn by :func:`plot_alignment_result`. Long-running calls take a
 ``progress(fraction, message)`` callback. Models load from the Hugging Face Hub
@@ -22,6 +26,13 @@ from .ephys_only import (
     localize_ephys_only,
 )
 from .histology import align_histology
+from .outside_brain import (
+    OutsideBrain,
+    OutsideBrainConfig,
+    OutsideDetector,
+    fit_outside_detector,
+    load_outside_detector,
+)
 from .metrics import alignment_metrics, result_metrics
 from .models import (
     CHANNEL_MODEL_REPO_ID,
@@ -44,6 +55,9 @@ __all__ = [
     "ChannelModel",
     "EphysOnlyLocalizer",
     "METHOD_LABELS",
+    "OutsideBrain",
+    "OutsideBrainConfig",
+    "OutsideDetector",
     "PlannedTrajectoryUnavailable",
     "ProgressCallback",
     "UNIT_MODEL_REPO_ID",
@@ -53,6 +67,8 @@ __all__ = [
     "align_histology",
     "align_histology_with_units",
     "alignment_metrics",
+    "fit_outside_detector",
+    "load_outside_detector",
     "localize_ephys_only",
     "plot_alignment_result",
     "print_progress",

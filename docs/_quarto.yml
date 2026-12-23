@@ -232,6 +232,10 @@ quartodoc:
         - alignment.align_histology_with_units
         - alignment.EphysOnlyLocalizer
         - alignment.localize_ephys_only
+        - alignment.OutsideBrain
+        - alignment.OutsideBrainConfig
+        - alignment.fit_outside_detector
+        - alignment.load_outside_detector
         - alignment.AlignmentResult
         - alignment.alignment_metrics
         - alignment.geometry.histology_track
