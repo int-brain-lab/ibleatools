@@ -2,11 +2,11 @@
 
 A probe that is not inserted all the way has its top channels outside the brain, where they record
 saline, agar or air rather than tissue. The published alignment methods place every channel in
-the brain, so such a probe is pulled millimetres too deep. This module gives the alignment methods
+the brain, so such a probe is pulled millimeters too deep. This module gives the alignment methods
 a way to place channels outside the brain when the recording says so:
 
 - :class:`OutsideDetector` -- the probability that each channel is outside the brain, from the
-  recording alone: a logistic regression on the channel model's standardised features and their
+  recording alone: a logistic regression on the channel model's standardized features and their
   running median along the probe (``WINDOW`` channels), trained on the lab alignments of the
   model release's training insertions (a channel is outside when the lab places it in the void;
   channels the export pins to one point are left out). :func:`fit_outside_detector` fits it and
@@ -161,7 +161,7 @@ def running_median(x: np.ndarray, window: int = WINDOW) -> np.ndarray:
 
 
 def detector_inputs(recorded_std: np.ndarray, window: int = WINDOW) -> np.ndarray:
-    """``[C, 2F]``: the standardised features (NaN as 0) and their running median."""
+    """``[C, 2F]``: the standardized features (NaN as 0) and their running median."""
     x = np.nan_to_num(np.asarray(recorded_std, dtype=np.float64))
     return np.hstack([x, running_median(x, window)])
 
@@ -179,8 +179,8 @@ class OutsideDetector:
 
     Attributes:
         feature_names: The channel model's features, in its order (the inputs are their
-            standardised values and running medians).
-        mean, scale: Input standardisation ``[2F]``.
+            standardized values and running medians).
+        mean, scale: Input standardization ``[2F]``.
         coef: ``[2F]`` weights; ``intercept`` the bias.
         window: Running-median window (channels).
         info: Training summary (probes, channels, outside fraction).
@@ -198,7 +198,7 @@ class OutsideDetector:
         """``[C]`` probability that each channel is outside the brain.
 
         Args:
-            recorded_std: ``[C, F]`` the channel model's standardised recorded features
+            recorded_std: ``[C, F]`` the channel model's standardized recorded features
                 (``ChannelModel.standardize``), row order (top first).
         """
         x = detector_inputs(recorded_std, self.window)
@@ -215,7 +215,7 @@ class OutsideDetector:
         window: int = WINDOW,
         C: float = C_REG,
     ) -> "OutsideDetector":
-        """Fit on probes: per probe ``[C, F]`` standardised features, ``[C]`` outside labels and
+        """Fit on probes: per probe ``[C, F]`` standardized features, ``[C]`` outside labels and
         ``[C]`` channels to use."""
         from sklearn.linear_model import LogisticRegression
 

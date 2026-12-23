@@ -31,7 +31,7 @@ class _FixedDetector:
 
 
 class _IdentityModel:
-    """Recorded features are already standardised; no confidence model."""
+    """Recorded features are already standardized; no confidence model."""
 
     def __init__(self, n_features):
         self.features = [f"f{i}" for i in range(n_features)]
