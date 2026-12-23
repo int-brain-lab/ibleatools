@@ -352,12 +352,20 @@ def _align_outside(
             prior = ob.histology_geometry_prior(
                 len(recorded),
                 valid,
-                j_tip,
+                int(round(j_tip + cfg.prior_tip_offset_um / step)),
                 j_surface,
                 channel_spacing_um / step,
                 cfg.geometry_ramp_um / step,
             )
-            p = ob.combine(p_det, prior)
+            base_rate = None
+            if cfg.base_rate_correction:
+                base_rate = outside_brain.detector.info.get("outside_fraction")
+                if base_rate is None:
+                    raise ValueError(
+                        "base_rate_correction needs the detector's training outside fraction "
+                        "(detector.info['outside_fraction']; fit_outside_detector records it)"
+                    )
+            p = ob.combine(p_det, prior, cfg.detector_weight, base_rate)
     c = ob.outside_cost(
         cost,
         p[valid],
@@ -368,6 +376,7 @@ def _align_outside(
         tip_offset_samples=cfg.tip_offset_um / step,
         tip_tolerance_samples=cfg.tip_tolerance_um / step,
         tip_lambda=cfg.tip_lambda * step / 10.0,
+        outside_below=cfg.outside_below_brain,
     )
     report(progress, 0.65, "Dynamic time warping")
     t1 = time.time()
@@ -395,7 +404,7 @@ def _align_outside(
     ib = np.flatnonzero(inside_ext)
     inner = np.zeros(len(trace_ext), bool)
     if len(ib):
-        inner[ib[0] : ib[-1] + 1] = True
+        inner[ib[0] : (ib[-1] + 1 if cfg.outside_below_brain else None)] = True
     report(progress, 0.85, "Scoring alignment confidence")
     p_good = channel_model.confidence(recorded, channel_xyz, predicted_std)
     p_good[~valid] = np.nan

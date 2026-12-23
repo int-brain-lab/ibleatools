@@ -19,8 +19,11 @@ Histology auto-alignment (``align_histology(..., outside_brain=...)``): the trac
 extended ``extension_um`` above its top. The detector's probability is combined with a prior from
 the histology alone (the tip at the deepest histology pick, the channels stacked above it at the
 probe's pitch, the brain surface where the track enters the brain; a logistic ramp of width
-``geometry_ramp_um``). One dynamic time warping places every channel: on a sample inside the brain
-a channel costs the published feature cost (in units of the median cost over the traced track) plus
+``geometry_ramp_um``): their log-odds add, after the log-odds of the detector's training outside
+fraction are taken out of the detector's (``base_rate_correction``; the detector was trained where
+about 2% of channels are outside, and the prior already says where outside is likely). One
+dynamic time warping places every channel: on a sample inside the brain a channel costs the
+published feature cost (in units of the median cost over the traced track) plus
 ``weight * -log(1 - p)``; above the brain surface or below the brain it costs ``weight * -log p``.
 The deepest channel pays ``tip_lambda`` per 100 µm beyond ``tip_tolerance_um`` from the expected
 tip (``tip_offset_um`` from the deepest pick). The published step penalties and rigid fallback are
@@ -30,14 +33,19 @@ Ephys-only localization (``EphysOnlyLocalizer(..., outside_brain=...)``): each 1
 gets the mean log-odds of its channels (optionally combined with a prior from the planned
 trajectory, ``plan_geometry``; off by default). A bin at a point inside the brain costs its
 likelihood term plus ``ephys_only_weight * u * -log(1 - p_b)``; a bin outside costs
-``ephys_only_weight * u * -log p_b`` and no likelihood or lattice term; ``u`` is the probe's median
-likelihood term over bins and lattice voxels.
+``ephys_only_weight * u * -log p_b + ephys_only_floor * u`` and no likelihood or lattice term;
+``u`` is the probe's median likelihood term over bins and lattice voxels. Only bins above the
+trajectory's first bin inside the brain may be outside (``ephys_only_top_only``): a probe is
+not inserted all the way, it does not leave the brain at its tip.
 
 Settings were chosen on development probes (IBL validation insertions, Petersen-lab probes of
-training mice, and those probes withdrawn synthetically by 120 or 240 channels) before any test
-probe was scored: histology ``weight`` 0.5 with the histology prior and the tip term; ephys-only
-``ephys_only_weight`` 0.25 without the plan prior (the plan prior and a weight of 0.5 did no
-better on the development probes).
+training mice, and those probes withdrawn synthetically by 60 to 240 channels) before any test
+probe was scored, with the detector trained on IBL insertions only. Histology: ``weight`` 1 with
+the base-rate correction, the histology prior and the tip term (a wider tip band, 500 or 800 µm,
+and the feature cost below the brain did no better). Ephys-only: ``ephys_only_weight`` 0.25,
+outside only above the brain and a floor of 0.5 ``u`` per bin outside, without the plan prior:
+of the variants that kept the IBL validation probes no worse than the published method, the
+lowest mean distance (the plan prior, a weight of 0.5 and a floor of 1 did no better).
 """
 
 from __future__ import annotations
@@ -66,7 +74,8 @@ class OutsideBrainConfig:
     """Settings of the outside-aware alignment (chosen on development probes).
 
     Attributes:
-        weight: ``a``, the weight of the outside evidence, in units of the median feature cost.
+        weight: Histology: ``a``, the weight of the outside evidence, in units of the median
+            feature cost.
         extension_um: Histology: length added above the top of the traced track.
         geometry_ramp_um: Width of the logistic ramp of the geometric prior around the surface.
         histology_geometry: Histology: combine the detector with the prior from the histology.
@@ -75,20 +84,39 @@ class OutsideBrainConfig:
             probes).
         tip_tolerance_um: Histology: no tip penalty within this distance of the expected tip.
         tip_lambda: Histology: penalty per 100 µm beyond the tolerance, in median-cost units.
+        prior_tip_offset_um: Histology: where the histology prior puts the deepest channel,
+            relative to the deepest histology pick (negative = above it).
+        detector_weight: Histology: weight of the detector's log-odds when it is combined with
+            the histology prior (0 = the prior alone).
+        base_rate_correction: Histology: remove the detector's training base rate (the log-odds
+            of the training outside fraction) before adding the prior's log-odds, so that
+            "outside is rare" is not counted twice.
+        outside_below_brain: Histology: trace samples below the brain's deepest sample count as
+            outside (True), or keep the feature cost as in the published method (False: only
+            the extension above the brain is outside).
         ephys_only_weight: Ephys-only: ``a``, in units of the probe's median likelihood term.
+        ephys_only_top_only: Ephys-only: only bins above the first bin inside the brain may be
+            outside (a bin past the bottom of the brain keeps the inside cost).
+        ephys_only_floor: Ephys-only: a fixed cost per bin outside, in units of ``u``.
         plan_geometry: Ephys-only: combine the detector with the prior from the planned
             trajectory (the planned channels above the brain).
         plan_ramp_um: Ephys-only: width of the plan prior's ramp around the plan's surface.
     """
 
-    weight: float = 0.5
+    weight: float = 1.0
     extension_um: float = 4000.0
     geometry_ramp_um: float = 300.0
     histology_geometry: bool = True
     tip_offset_um: float = -200.0
     tip_tolerance_um: float = 300.0
     tip_lambda: float = 10.0
+    prior_tip_offset_um: float = 0.0
+    detector_weight: float = 1.0
+    base_rate_correction: bool = True
+    outside_below_brain: bool = True
     ephys_only_weight: float = 0.25
+    ephys_only_top_only: bool = True
+    ephys_only_floor: float = 0.5
     plan_geometry: bool = False
     plan_ramp_um: float = 300.0
 
@@ -102,9 +130,24 @@ def sigmoid(x: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-np.asarray(x, dtype=np.float64)))
 
 
-def combine(p_detector: np.ndarray, p_prior: np.ndarray) -> np.ndarray:
-    """Detector and prior as independent evidence: their log-odds add."""
-    return sigmoid(logit(p_detector) + logit(p_prior))
+def combine(
+    p_detector: np.ndarray,
+    p_prior: np.ndarray,
+    detector_weight: float = 1.0,
+    base_rate: Optional[float] = None,
+) -> np.ndarray:
+    """Detector and prior as independent evidence: their log-odds add.
+
+    Args:
+        detector_weight: Weight of the detector's log-odds (0 = the prior alone).
+        base_rate: The detector's training outside fraction; its log-odds are removed from the
+            detector's before the prior's are added (the detector's posterior already carries
+            the training base rate). None: no correction.
+    """
+    lg = logit(p_detector)
+    if base_rate is not None:
+        lg = lg - float(logit(np.asarray(base_rate)))
+    return sigmoid(logit(p_prior) + detector_weight * lg)
 
 
 def running_median(x: np.ndarray, window: int = WINDOW) -> np.ndarray:
@@ -405,6 +448,7 @@ def outside_cost(
     tip_offset_samples: float = -20.0,
     tip_tolerance_samples: float = 30.0,
     tip_lambda: float = 10.0,
+    outside_below: bool = True,
 ) -> np.ndarray:
     """``[R, n_ext + L]`` the outside-aware cost of the valid rows on the extended trace.
 
@@ -415,6 +459,8 @@ def outside_cost(
         n_ext: Samples added above the trace.
         weight: ``a``.
         j_tip: Extended-trace index of the deepest histology pick (no tip term when None).
+        outside_below: Samples below the brain's deepest sample count as outside; False: they
+            keep the feature cost (only the samples above the brain are outside).
     """
     c_track = np.asarray(feature_cost, dtype=np.float64)
     scale = float(np.median(c_track))
@@ -424,7 +470,7 @@ def outside_cost(
     ib = np.flatnonzero(inside_ext)
     first, last = (ib[0], ib[-1]) if len(ib) else (n_ext, n_ext + L - 1)
     inner = np.zeros(n_ext + L, bool)
-    inner[first : last + 1] = True
+    inner[first : (last + 1 if outside_below else None)] = True
     q = np.clip(np.asarray(p_rows, dtype=np.float64), 1e-4, 1.0 - 1e-4)
     c = np.empty((n_rows, n_ext + L))
     c[:, n_ext:] = c_track / scale

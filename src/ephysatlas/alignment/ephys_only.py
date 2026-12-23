@@ -786,15 +786,20 @@ class ProbeScore:
         )
         if self.outside is not None:
             # A bin inside the brain: likelihood + lattice term + A (-log(1 - p_b)); a bin
-            # outside: A (-log p_b) only.
+            # outside: A (-log p_b) + the floor only. With ``top_only`` a bin counts as outside
+            # only above the trajectory's first bin inside the brain.
             t = 0.5 * (self.nu + self.wx.shape[1]) * np.log1p(m / (self.nu - 2.0))
             pen = self.cfg.lambda_out * outside_penalty(d_nn, self.cfg).reshape(n, b)
             inside = self.outside["inside"](tr.reshape(-1, 3)).reshape(n, b)
+            if self.outside.get("top_only"):
+                first_in = np.where(inside.any(axis=1), np.argmax(inside, axis=1), b)
+                inside = inside | (np.arange(b)[None, :] >= first_in[:, None])
             pb, A = self.outside["p_bin"][None, :], float(self.outside["A"])
+            floor = float(self.outside.get("floor", 0.0))
             cost = np.where(
                 inside,
                 (t + pen) / self.T + A * -np.log1p(-pb),
-                np.broadcast_to(A * -np.log(pb), (n, b)),
+                np.broadcast_to(A * -np.log(pb) + floor, (n, b)),
             )
             lik = np.where(inside, t, 0.0).sum(axis=1)
             outside = np.where(inside, pen, 0.0).sum(axis=1)
@@ -1336,6 +1341,8 @@ class EphysOnlyLocalizer:
             ),
             p_bin=p_bin,
             A=cfg.ephys_only_weight * u,
+            floor=cfg.ephys_only_floor * u,
+            top_only=bool(cfg.ephys_only_top_only),
         )
         info = dict(
             outside_unit_u=u,

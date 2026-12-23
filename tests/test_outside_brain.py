@@ -22,8 +22,9 @@ class _HalfSpaceAtlas:
 
 
 class _FixedDetector:
-    def __init__(self, p):
+    def __init__(self, p, info=None):
         self.p = np.asarray(p, dtype=float)
+        self.info = dict(info or {})
 
     def predict(self, recorded_std):
         return self.p
@@ -101,6 +102,18 @@ class TestPriors(unittest.TestCase):
         self.assertLess(p[30], 0.5)
         np.testing.assert_allclose(p[29] + p[30], 1.0)
 
+    def test_combine_removes_the_base_rate_and_weights_the_detector(self):
+        prior = np.array([0.3, 0.7])
+        # a detector at its training base rate carries no evidence once the rate is removed
+        np.testing.assert_allclose(
+            ob.combine(np.full(2, 0.02), prior, 1.0, 0.02), prior
+        )
+        np.testing.assert_allclose(ob.combine(np.full(2, 0.9), prior, 0.0), prior)
+        lg = ob.logit(prior) + 0.5 * (ob.logit(0.9) - ob.logit(0.02))
+        np.testing.assert_allclose(
+            ob.combine(np.full(2, 0.9), prior, 0.5, 0.02), ob.sigmoid(lg)
+        )
+
     def test_bin_probability_is_the_mean_log_odds(self):
         p = np.array([0.9, 0.5, 0.1, 0.99])
         pb = ob.bin_probabilities(p, [np.array([0, 2]), np.array([1, 3])])
@@ -117,6 +130,15 @@ class TestOutsideCost(unittest.TestCase):
         np.testing.assert_allclose(c[0, :3], -np.log(0.9))  # extension + void above
         np.testing.assert_allclose(c[0, 3:6], 1.0 - np.log(0.1))
         np.testing.assert_allclose(c[1, 6], -np.log(0.1))  # below the brain: outside
+
+    def test_below_the_brain_keeps_the_feature_cost(self):
+        fc = np.full((2, 5), 4.0)
+        inside = np.array([False, True, True, True, False])
+        c = ob.outside_cost(
+            fc, np.array([0.9, 0.1]), inside, n_ext=2, weight=1.0, outside_below=False
+        )
+        np.testing.assert_allclose(c[0, :3], -np.log(0.9))  # above the brain: outside
+        np.testing.assert_allclose(c[1, 3:], 1.0 - np.log(0.9))  # in and below: inside
 
     def test_tip_term_only_on_the_deepest_row(self):
         fc = np.ones((3, 100))
@@ -174,6 +196,35 @@ class TestHistologyOutside(unittest.TestCase):
         self.assertLessEqual(np.median(np.abs(j - expected)), 1)
         self.assertTrue(np.isnan(res.p_good).all())
 
+    def test_histology_prior_with_the_base_rate_correction(self):
+        """With the tip given, the detector is combined with the histology prior after its
+        training base rate is taken out; the outside channels still stay above the brain."""
+        det = _FixedDetector(self.outside.detector.p, info=dict(outside_fraction=0.02))
+        res = align_histology(
+            self.model,
+            self.rec,
+            self.trace,
+            predicted_trace_std=self.pred,
+            outside_brain=ob.OutsideBrain(det, _HalfSpaceAtlas()),
+            tip_xyz=self.trace[
+                199
+            ],  # the deepest channel lies 200 µm above it, at sample 179
+        )
+        placed = res.diagnostics["placed_outside"]
+        self.assertTrue(placed[: self.n_out].all())
+        self.assertFalse(placed[self.n_out :].any())
+
+    def test_base_rate_correction_needs_the_training_fraction(self):
+        with self.assertRaises(ValueError):
+            align_histology(
+                self.model,
+                self.rec,
+                self.trace,
+                predicted_trace_std=self.pred,
+                outside_brain=self.outside,  # its detector has no outside_fraction
+                tip_xyz=self.trace[199],
+            )
+
     def test_published_method_puts_every_channel_in_the_trace(self):
         res = align_histology(
             self.model, self.rec, self.trace, predicted_trace_std=self.pred
@@ -228,6 +279,20 @@ class TestEphysOnlyScore(unittest.TestCase):
         expected = t0 / 2.0 + 0.5 * -np.log1p(-0.2) + 0.5 * -np.log(0.9)
         self.assertAlmostEqual(float(comp["lik_over_T"][0]), expected)
         self.assertLess(float(comp["lik_sum"][0]), float(base["lik_sum"][0]))
+        # a floor adds a fixed cost to each bin outside
+        score.outside = dict(score.outside, floor=0.3)
+        comp = score.components(tr)
+        self.assertAlmostEqual(float(comp["lik_over_T"][0]), expected + 0.3)
+        # top_only: a bin below the trajectory's first bin inside keeps the inside cost
+        score.outside = dict(score.outside, floor=0.0, top_only=True)
+        comp = score.components(tr)
+        t1 = 0.5 * (5.0 + 2) * np.log1p(4.0 / 3.0)
+        pen = (
+            cfg.lambda_out
+            * eo.outside_penalty(grid.locate(tr.reshape(-1, 3))[2], cfg)[1]
+        )
+        expected = (t0 + t1 + pen) / 2.0 + 0.5 * -np.log1p(-0.2) + 0.5 * -np.log1p(-0.9)
+        self.assertAlmostEqual(float(comp["lik_over_T"][0]), expected)
 
 
 if __name__ == "__main__":
