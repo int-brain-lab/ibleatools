@@ -20,10 +20,9 @@ dynamic = ["version"]
 # transitively by ibl-neuropixel)
 dependencies = [
     "ibllib>=3.3.1",          # brainbox, ibllib.pipes, ONE-api (one.api/one.remote.aws), iblutil
-    # >=1.13.0: ibldsp.waveforms.compute_slowness (new) and compute_spatial_spread fix
-    # (wrong dist_chanel_from_peak arg, signed weights fed into the weighted spread
-    # average) -- both used by #123's spatial_spread_um/slowness_s_per_m features below.
-    "ibl-neuropixel>=1.15.0", # ibldsp, neuropixel, spikeglx
+    # >=1.13.0: ibldsp.waveforms.compute_slowness and compute_spatial_spread fix (#123).
+    # >=1.16.0: ibldsp.harmonise (zero-phase NP1/NP2 analog filter harmonisation).
+    "ibl-neuropixel>=1.16.0", # ibldsp, neuropixel, spikeglx
     "lfpack>=1.0.0",          # data.py read_lfp_features() lazy import (LFPackReader)
     "iblatlas>=1.3.2",        # BrainAtlas is abstract (imidline); atlas/regions/genomics (merfish.denoise_volume)
     "xgboost>=3.0.1",         # regionclassifier (top-level import)

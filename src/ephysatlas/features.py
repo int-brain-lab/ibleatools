@@ -21,6 +21,8 @@ ChannelDataFrameSchema
     Pandera schema for channel data validation
 ModelLfFeatures
     Schema for local field potential features
+ModelBprFeatures
+    Schema for bipolar-referenced (BPR) LFP features
 ModelCsdFeatures
     Schema for current source density features
 ModelApFeatures
@@ -425,6 +427,150 @@ class ModelLfFeatures(BaseChannelFeatures):
     )
 
 
+class ModelBprFeatures(BaseChannelFeatures):
+    """Schema for bipolar-referenced (BPR) LFP features.
+
+    The ``*_bpr`` columns derive from the first spatial difference of the
+    Cadzow-denoised LFP between consecutive contacts of a column divided by the
+    within-column intercontact distance — i.e., the axial electric field along
+    the probe (``V/m``), computed via
+    ``ibldsp.voltage.current_source_density(..., n=1, sigma=1.0, scale=True)``.
+    Because spatial differencing cancels common-mode and referencing-scheme
+    offsets across probes and dividing by intercontact distance aligns NP1
+    (40 um) and NP2 (15 um), ``ModelBprFeatures`` (together with
+    ``ModelCsdFeatures``) is the recommended LFP-band representation for model
+    training across NP1 and NP2 recordings, replacing raw ``ModelLfFeatures``.
+
+    All fields are optional so pre-``2026_W52`` tables (which lack the 11
+    FOOOF-on-BPR spectral parameterization columns, or older tables lacking
+    ``*_bpr`` altogether) remain valid under ``ModelRawFeatures`` /
+    ``ModelDenoisedFeatures``.
+
+    Attributes:
+        rms_lf_bpr (Series[float]): Root mean square of BPR electric field (V/m, dB-transformed).
+        psd_delta_bpr (Series[float]): BPR PSD in delta band (0-4 Hz).
+        psd_theta_bpr (Series[float]): BPR PSD in theta band (4-10 Hz).
+        psd_alpha_bpr (Series[float]): BPR PSD in alpha band (8-12 Hz).
+        psd_beta_bpr (Series[float]): BPR PSD in beta band (15-30 Hz).
+        psd_gamma_bpr (Series[float]): BPR PSD in gamma band (30-90 Hz).
+        psd_lfp_bpr (Series[float]): BPR PSD in full LFP band (0-90 Hz).
+        psd_residual_lfp_bpr (Series[float]): BPR residual power in 0-90 Hz rel. aperiodic fit.
+        psd_residual_delta_bpr (Series[float]): BPR residual power in 0-4 Hz rel. aperiodic fit.
+        psd_residual_theta_bpr (Series[float]): BPR residual power in 4-10 Hz rel. aperiodic fit.
+        psd_residual_alpha_bpr (Series[float]): BPR residual power in 8-12 Hz rel. aperiodic fit.
+        psd_residual_beta_bpr (Series[float]): BPR residual power in 15-30 Hz rel. aperiodic fit.
+        psd_residual_gamma_bpr (Series[float]): BPR residual power in 30-90 Hz rel. aperiodic fit.
+        aperiodic_offset_bpr (Series[float]): Aperiodic fit offset on BPR PSD.
+        aperiodic_exponent_bpr (Series[float]): Aperiodic fit exponent on BPR PSD.
+        decay_fit_error_bpr (Series[float]): Mean absolute error of specparam fit on BPR PSD.
+        decay_fit_r_squared_bpr (Series[float]): R-squared of specparam fit on BPR PSD.
+        decay_n_peaks_bpr (Series[float]): Number of periodic peaks detected on BPR PSD.
+    """
+
+    rms_lf_bpr: Optional[float] = pa.Field(
+        coerce=True,
+        nullable=True,
+        description="Root mean square of the bipolar referenced (BPR) axial electric field in V/m. The value is transformed to dB using 20 * np.log10(x)",
+        metadata={
+            "raw_unit": "V/m",
+            "transformed_unit": "dB rel. V/m",
+            "transform": lambda x: 20 * np.log10(x),
+        },
+    )
+    psd_lfp_bpr: Optional[float] = pa.Field(
+        coerce=True,
+        nullable=True,
+        description="Power in the band 0 - 90 Hz after bipolar referencing (BPR) in decibels relative to (V/m) ** 2 / Hz",
+        metadata={"raw_unit": "dB rel. (V/m)**2/Hz"},
+    )
+    psd_delta_bpr: Optional[float] = pa.Field(
+        coerce=True,
+        nullable=True,
+        description="Power in the band 0 - 4 Hz after bipolar referencing (BPR) in decibels relative to (V/m) ** 2 / Hz",
+        metadata={"raw_unit": "dB rel. (V/m)**2/Hz"},
+    )
+    psd_theta_bpr: Optional[float] = pa.Field(
+        coerce=True,
+        nullable=True,
+        description="Power in the band 4 - 10 Hz after bipolar referencing (BPR) in decibels relative to (V/m) ** 2 / Hz",
+        metadata={"raw_unit": "dB rel. (V/m)**2/Hz"},
+    )
+    psd_alpha_bpr: Optional[float] = pa.Field(
+        coerce=True,
+        nullable=True,
+        description="Power in the band 8 - 12 Hz after bipolar referencing (BPR) in decibels relative to (V/m) ** 2 / Hz",
+        metadata={"raw_unit": "dB rel. (V/m)**2/Hz"},
+    )
+    psd_beta_bpr: Optional[float] = pa.Field(
+        coerce=True,
+        nullable=True,
+        description="Power in the band 15 - 30 Hz after bipolar referencing (BPR) in decibels relative to (V/m) ** 2 / Hz",
+        metadata={"raw_unit": "dB rel. (V/m)**2/Hz"},
+    )
+    psd_gamma_bpr: Optional[float] = pa.Field(
+        coerce=True,
+        nullable=True,
+        description="Power in the band 30 - 90 Hz after bipolar referencing (BPR) in decibels relative to (V/m) ** 2 / Hz",
+        metadata={"raw_unit": "dB rel. (V/m)**2/Hz"},
+    )
+    psd_residual_lfp_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="BPR power in the band 0 - 90 Hz in decibels relative to the aperiodic (1/f) fit of the BPR psd decay in log-log space; 0 dB means no power above the aperiodic background",
+        metadata={"raw_unit": "dB rel. aperiodic fit"},
+    )
+    psd_residual_delta_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="BPR power in the band 0 - 4 Hz in decibels relative to the aperiodic (1/f) fit of the BPR psd decay in log-log space; 0 dB means no power above the aperiodic background",
+        metadata={"raw_unit": "dB rel. aperiodic fit"},
+    )
+    psd_residual_theta_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="BPR power in the band 4 - 10 Hz in decibels relative to the aperiodic (1/f) fit of the BPR psd decay in log-log space; 0 dB means no power above the aperiodic background",
+        metadata={"raw_unit": "dB rel. aperiodic fit"},
+    )
+    psd_residual_alpha_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="BPR power in the band 8 - 12 Hz in decibels relative to the aperiodic (1/f) fit of the BPR psd decay in log-log space; 0 dB means no power above the aperiodic background",
+        metadata={"raw_unit": "dB rel. aperiodic fit"},
+    )
+    psd_residual_beta_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="BPR power in the band 15 - 30 Hz in decibels relative to the aperiodic (1/f) fit of the BPR psd decay in log-log space; 0 dB means no power above the aperiodic background",
+        metadata={"raw_unit": "dB rel. aperiodic fit"},
+    )
+    psd_residual_gamma_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="BPR power in the band 30 - 90 Hz in decibels relative to the aperiodic (1/f) fit of the BPR psd decay in log-log space; 0 dB means no power above the aperiodic background",
+        metadata={"raw_unit": "dB rel. aperiodic fit"},
+    )
+    aperiodic_offset_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="Offset b of the BPR aperiodic fit log10(P) = b - n * log10(f): log10 of the fitted BPR PSD at 1 Hz (multiply by 10 for dB rel. (V/m)**2/Hz)",
+        metadata={"raw_unit": "log10((V/m)**2/Hz)"},
+    )
+    aperiodic_exponent_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="Exponent n of the BPR aperiodic fit P ~ 1/f**n, i.e. minus the slope of the BPR psd decay in log-log space",
+        metadata={"raw_unit": "dimensionless"},
+    )
+    decay_fit_error_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="Mean absolute error of the specparam fit of the BPR psd in log10 power units (multiply by 10 for dB)",
+        metadata={"raw_unit": "log10((V/m)**2/Hz)"},
+    )
+    decay_fit_r_squared_bpr: Optional[float] = pa.Field(
+        nullable=True,
+        description="R-squared value of the fit of the BPR psd decay in log-log space",
+        metadata={"raw_unit": "dimensionless"},
+    )
+    decay_n_peaks_bpr: Optional[float] = pa.Field(
+        coerce=True,
+        nullable=True,
+        description="Number of peaks detected in the residual plot after removing the linear fit of the BPR psd decay in log-log space",
+        metadata={"raw_unit": "count"},
+    )
+
+
 class ModelCsdFeatures(BaseChannelFeatures):
     """Schema for current source density features.
 
@@ -433,13 +579,12 @@ class ModelCsdFeatures(BaseChannelFeatures):
     across different frequency bands.
 
     The `*_csd` columns derive from the second spatial difference of the LFP
-    (the CSD proper, A/m**3) and the `*_bpr` columns from the first spatial
-    difference, i.e. bipolar referencing (BPR) between consecutive contacts of
-    a column (a current density, A/m**2). Both are scaled by the
-    tissue conductivity and the intercontact distance in
-    `ibldsp.voltage.current_source_density`. The units documented here assume
-    the default `scale=True` of `csd`; with `scale=False` the values are the
-    raw finite differences in V and these units do not apply.
+    (the CSD proper, A/m**3), scaled by the tissue conductivity and the
+    intercontact distance in `ibldsp.voltage.current_source_density`. The first
+    spatial difference (`*_bpr`, bipolar referencing / axial electric field,
+    V/m) is defined in :class:`ModelBprFeatures`. The units documented here assume the default
+    `scale=True` of `csd`; with `scale=False` the values are the raw finite
+    differences in V and these units do not apply.
 
     Attributes:
         rms_lf_csd (Series[float]): Root mean square of CSD signal (A/m**3).
@@ -489,52 +634,6 @@ class ModelCsdFeatures(BaseChannelFeatures):
         coerce=True,
         description="Power in the band 0 - 90 Hz after current source density estimation in decibels relative to (A/m**3) ** 2 / Hz",
         metadata={"raw_unit": "dB rel. (A/m**3)**2/Hz"},
-    )
-
-    rms_lf_bpr: Optional[float] = pa.Field(
-        coerce=True,
-        description="Root mean square of the bipolar referenced (BPR) signal in A/m**2. The value is transformed to dB using 20 * np.log10(x)",
-        metadata={
-            "raw_unit": "A/m**2",
-            "transformed_unit": "dB rel. A/m**2",
-            "transform": lambda x: 20 * np.log10(x),
-        },
-    )
-
-    psd_delta_bpr: Optional[float] = pa.Field(
-        coerce=True,
-        description="Power in the band 0 - 4 Hz after bipolar referencing (BPR) in decibels relative to (A/m**2) ** 2 / Hz",
-        metadata={"raw_unit": "dB rel. (A/m**2)**2/Hz"},
-    )
-
-    psd_theta_bpr: Optional[float] = pa.Field(
-        coerce=True,
-        description="Power in the band 4 - 10 Hz after bipolar referencing (BPR) in decibels relative to (A/m**2) ** 2 / Hz",
-        metadata={"raw_unit": "dB rel. (A/m**2)**2/Hz"},
-    )
-
-    psd_alpha_bpr: Optional[float] = pa.Field(
-        coerce=True,
-        description="Power in the band 8 - 12 Hz after bipolar referencing (BPR) in decibels relative to (A/m**2) ** 2 / Hz",
-        metadata={"raw_unit": "dB rel. (A/m**2)**2/Hz"},
-    )
-
-    psd_beta_bpr: Optional[float] = pa.Field(
-        coerce=True,
-        description="Power in the band 15 - 30 Hz after bipolar referencing (BPR) in decibels relative to (A/m**2) ** 2 / Hz",
-        metadata={"raw_unit": "dB rel. (A/m**2)**2/Hz"},
-    )
-
-    psd_gamma_bpr: Optional[float] = pa.Field(
-        coerce=True,
-        description="Power in the band 30 - 90 Hz after bipolar referencing (BPR) in decibels relative to (A/m**2) ** 2 / Hz",
-        metadata={"raw_unit": "dB rel. (A/m**2)**2/Hz"},
-    )
-
-    psd_lfp_bpr: Optional[float] = pa.Field(
-        coerce=True,
-        description="Power in the band 0 - 90 Hz after bipolar referencing (BPR) in decibels relative to (A/m**2) ** 2 / Hz",
-        metadata={"raw_unit": "dB rel. (A/m**2)**2/Hz"},
     )
 
 
@@ -1038,6 +1137,7 @@ class ModelHistologyResolved(BaseChannelFeatures):
 class ModelRawFeatures(
     ModelSpikeFeatures,
     ModelCsdFeatures,
+    ModelBprFeatures,
     ModelApFeatures,
     ModelLfFeatures,
     ModelChannelLayout,
@@ -1058,6 +1158,7 @@ class ModelRawFeatures(
 class ModelDenoisedFeatures(
     ModelSpikeShapeFeatures,
     ModelCsdFeatures,
+    ModelBprFeatures,
     ModelApFeatures,
     ModelLfFeatures,
     ModelChannelLayout,
@@ -1117,12 +1218,14 @@ def feature_group_of_column_map() -> dict:
     Returns
     -------
     dict
-        Maps feature column name to one of 'raw_ap', 'raw_lf', 'raw_lf_csd', 'waveforms'.
+        Maps feature column name to one of 'raw_ap', 'raw_lf', 'raw_lf_csd',
+        'raw_lf_bpr', 'waveforms'.
     """
     schema_by_group = {
         "raw_ap": ModelApFeatures,
         "raw_lf": ModelLfFeatures,
         "raw_lf_csd": ModelCsdFeatures,
+        "raw_lf_bpr": ModelBprFeatures,
         "waveforms": ModelSpikeFeatures,
     }
     return {
@@ -1139,6 +1242,7 @@ DEFAULT_FAC = {
     "raw_ap": 0.1,
     "raw_lf": 0.1,
     "raw_lf_csd": 0.1,
+    "raw_lf_bpr": 0.1,
     "waveforms": 3,
 }
 
@@ -1159,13 +1263,15 @@ def voltage_features_set(features_list=FEATURES_LIST):
 
     Note:
         The looping preserves the order of the features groups in the list.
-        Available feature groups: 'raw_ap', 'raw_lf', 'raw_lf_csd', 'waveforms', 'micro-manipulator'.
+        Available feature groups: 'raw_ap', 'raw_lf', 'raw_lf_csd', 'raw_lf_bpr',
+        'waveforms', 'micro-manipulator'.
     """
     if features_list == "all":
         features_list = [
             "raw_ap",
             "raw_lf",
             "raw_lf_csd",
+            "raw_lf_bpr",
             "waveforms",
             "micro-manipulator",
         ]
@@ -1179,6 +1285,8 @@ def voltage_features_set(features_list=FEATURES_LIST):
                 x_list += list(ModelLfFeatures.to_schema().columns.keys())
             case "raw_lf_csd":
                 x_list += list(ModelCsdFeatures.to_schema().columns.keys())
+            case "raw_lf_bpr":
+                x_list += list(ModelBprFeatures.to_schema().columns.keys())
             case "waveforms":
                 x_list += list(ModelSpikeFeatures.to_schema().columns.keys())
             case "micro-manipulator":
@@ -1383,7 +1491,7 @@ def get_psd_decay_features(
     return psd_decay_features
 
 
-def lf(data, fs, bands=None, decay_features=True):
+def lf(data, fs, bands=None, decay_features=True, nperseg=None):
     """Compute LF features from a numpy array.
 
     Computes the local field potential (LF) features from electrophysiological data
@@ -1397,6 +1505,11 @@ def lf(data, fs, bands=None, decay_features=True):
         decay_features (bool, optional): Also fit the PSD decay (aperiodic) features, see
             ``get_psd_decay_features``. Defaults to True. ``csd`` sets it to False for
             the CSD / BPR traces.
+        nperseg (int, optional): Segment length for Welch PSD inside
+            ``get_psd_decay_features``. Defaults to ``2048`` for ``fs >= 1000`` Hz
+            (preserving exact 2500 Hz behavior) and scales proportionally
+            (``round(2048 * fs / 2500)``, e.g. ``205`` at 250 Hz) for lower rates
+            so the Welch window stays ~0.82 s.
 
     Returns:
         pd.DataFrame: DataFrame with columns ['channel', 'rms_lf', 'psd_delta',
@@ -1418,12 +1531,55 @@ def lf(data, fs, bands=None, decay_features=True):
     if decay_features:
         # Caluclate the Aperiodic and Periodic features
         logger.info("Calculating Aperiodic and Periodic features")
-        df_decay = get_psd_decay_features(data, fs, fscale, period, bands)
+        if nperseg is None:
+            nperseg = 2048 if fs >= 1000 else max(64, int(round(2048 * fs / 2500.0)))
+        df_decay = get_psd_decay_features(
+            data, fs, fscale, period, bands, nperseg=nperseg
+        )
         assert df_decay.shape[0] == df_lf.shape[0]
         assert len(set(df_decay.columns) & set(df_lf.columns)) == 0
         df_lf = pd.concat([df_lf, df_decay], axis=1)
 
     return ModelLfFeatures.validate(df_lf)
+
+
+def bpr_csd_from_lfp(
+    data,
+    fs,
+    geometry,
+    decimate=10,
+    scale=True,
+    denoise=True,
+    cadzow_kwargs=None,
+):
+    """Decimate, Cadzow-denoise, and convert LFP into BPR (n=1) and CSD (n=2).
+
+    Shared upstream conversion used by :func:`csd` and by the BPR-only feature
+    pipeline (where FOOOF / spectral decay runs directly on the BPR trace).
+
+    Returns:
+        tuple[np.ndarray, np.ndarray, float]: ``(data_bpr, data_csd, fs_out)``.
+    """
+    data_rs = (
+        data
+        if decimate == 1
+        else scipy.signal.decimate(data, decimate, axis=1, ftype="fir")
+    )
+    fs_out = fs / decimate
+    if denoise:
+        data_rs = ibldsp.cadzow.cadzow_denoiser(
+            data_rs,
+            h=geometry,
+            fs=fs_out,
+            **cadzow_lfp_kwargs(geometry, **(cadzow_kwargs or {})),
+        )
+    data_csd = ibldsp.voltage.current_source_density(
+        data_rs, h=geometry, n=2, scale=scale
+    )
+    data_bpr = ibldsp.voltage.current_source_density(
+        data_rs, h=geometry, n=1, sigma=1.0, scale=scale
+    )
+    return data_bpr, data_csd, fs_out
 
 
 def cadzow_lfp_kwargs(geometry, **kwargs):
@@ -1531,9 +1687,9 @@ def csd(
         columns={c: f"{c}_csd" for c in df_csd.columns if c not in ["channel"]}
     )
 
-    # BPR: bipolar referencing, first spatial difference
+    # BPR: bipolar referencing, first spatial difference (axial electric field, V/m; sigma=1)
     data_rs_bpr = ibldsp.voltage.current_source_density(
-        data_rs, h=geometry, n=1, scale=scale
+        data_rs, h=geometry, n=1, sigma=1.0, scale=scale
     )
     df_bpr = lf(data_rs_bpr, fs / decimate, bands=bands, decay_features=False)
     df_bpr = df_bpr.rename(
@@ -1543,8 +1699,9 @@ def csd(
         "Channels are not perfectly aligned!"
     )
 
-    df_csd = pd.concat([df_csd, df_bpr.drop(columns=["channel"])], axis=1)
-    return ModelCsdFeatures.validate(df_csd)
+    df_csd = ModelCsdFeatures.validate(df_csd)
+    df_bpr = ModelBprFeatures.validate(df_bpr)
+    return pd.concat([df_csd, df_bpr.drop(columns=["channel"])], axis=1)
 
 
 def ap(data, geometry=None, channel_labels=None):
@@ -2274,7 +2431,11 @@ class _EphysTransformerInterface(
     def _get_feature_names(self, X: pd.DataFrame = None) -> List[str]:
         # the features to work with are the intersection of the dataframe columns and the defined schemas
         return list(
-            set(voltage_features_set(["raw_ap", "raw_lf", "raw_lf_csd", "waveforms"]))
+            set(
+                voltage_features_set(
+                    ["raw_ap", "raw_lf", "raw_lf_csd", "raw_lf_bpr", "waveforms"]
+                )
+            )
             & set(X.columns)
         )
 

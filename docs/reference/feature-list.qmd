@@ -16,12 +16,13 @@ its family is computed.
 | family | band | schema | needs |
 |---|---|---|---|
 | `lf` | LF | `ModelLfFeatures` | lite install |
+| `bpr` | LF | `ModelBprFeatures` | lite install |
 | `csd` | LF | `ModelCsdFeatures` | lite install |
 | `ap` | AP | `ModelApFeatures` | lite install |
 | `waveforms` | AP | `ModelSpikeFeatures` | `[full]` extra ([DARTsort](https://github.com/cwindolf/dartsort)) |
 
-`ModelRawFeatures` is the union of all four plus `ModelChannelLayout` (56 columns), and is
-the schema a complete raw feature table validates against. `ModelDenoisedFeatures` (54
+`ModelRawFeatures` is the union of all five plus `ModelChannelLayout` (67 columns), and is
+the schema a complete raw feature table validates against. `ModelDenoisedFeatures` (65
 columns) is the same with the spike block swapped for the
 [spike-shape columns](#spike-shape-columns); a
 denoised table written since `ephysatlas` 0.9.0 validates against it (tables before
@@ -92,14 +93,47 @@ and introduced in vintage `2025_W39`. They are controlled by
 `LfParams(decay_features=True)`, on by default. Vintages before `2025_W39` lack them
 entirely — which matters, because every published region decoder requires them.
 
-### `csd` — `ModelCsdFeatures` (14 columns)
+### `bpr` — `ModelBprFeatures` (18 columns)
 
-The same measures computed on spatial differences of the LFP rather than the raw LFP:
-the `*_csd` columns on the second difference (the current-source density proper) and
-the `*_bpr` columns on the first difference between consecutive contacts of a column
-(bipolar referencing). Both are Cadzow-denoised first and scaled by the tissue
-conductivity and the intercontact distance, so their units are A/m³ and A/m². With
-`CsdParams(scale=False)` they are raw differences in V and these units do not apply.
+Computed on the first spatial difference of the Cadzow-denoised LFP between consecutive
+contacts of a column, divided by within-column intercontact distance (`40 µm` on NP1,
+`15 µm` on NP2) with `sigma=1.0` — i.e., the **axial electric field along the probe**
+(`V/m`). Because spatial differencing cancels common-mode and referencing-scheme offsets
+across probes, `ModelBprFeatures` (together with `ModelCsdFeatures`) is recommended over
+raw `ModelLfFeatures` for cross-probe NP1/NP2 model training (see `FEATURES_CHANGELOG.md`).
+
+| column | unit | description |
+|---|---|---|
+| `rms_lf_bpr` * | dB rel. V/m | Root mean square of the bipolar-referenced (BPR) axial electric field |
+| `psd_lfp_bpr` * | dB rel. (V/m)²/Hz | BPR power in 0 – 90 Hz |
+| `psd_delta_bpr` * | dB rel. (V/m)²/Hz | BPR power in 0 – 4 Hz |
+| `psd_theta_bpr` * | dB rel. (V/m)²/Hz | BPR power in 4 – 10 Hz |
+| `psd_alpha_bpr` * | dB rel. (V/m)²/Hz | BPR power in 8 – 12 Hz |
+| `psd_beta_bpr` * | dB rel. (V/m)²/Hz | BPR power in 15 – 30 Hz |
+| `psd_gamma_bpr` * | dB rel. (V/m)²/Hz | BPR power in 30 – 90 Hz |
+| `psd_residual_lfp_bpr` * | dB rel. aperiodic fit | BPR power in 0 – 90 Hz relative to the BPR aperiodic (1/f) fit |
+| `psd_residual_delta_bpr` * | dB rel. aperiodic fit | BPR power in 0 – 4 Hz relative to the BPR aperiodic fit |
+| `psd_residual_theta_bpr` * | dB rel. aperiodic fit | BPR power in 4 – 10 Hz relative to the BPR aperiodic fit |
+| `psd_residual_alpha_bpr` * | dB rel. aperiodic fit | BPR power in 8 – 12 Hz relative to the BPR aperiodic fit |
+| `psd_residual_beta_bpr` * | dB rel. aperiodic fit | BPR power in 15 – 30 Hz relative to the BPR aperiodic fit |
+| `psd_residual_gamma_bpr` * | dB rel. aperiodic fit | BPR power in 30 – 90 Hz relative to the BPR aperiodic fit |
+| `aperiodic_offset_bpr` * | log₁₀((V/m)²/Hz) | Offset *b* of the BPR aperiodic fit at 1 Hz |
+| `aperiodic_exponent_bpr` * | dimensionless | Exponent *n* of the BPR aperiodic fit P ∝ 1/fⁿ |
+| `decay_fit_error_bpr` * | log₁₀((V/m)²/Hz) | Mean absolute error of the specparam fit on BPR PSD |
+| `decay_fit_r_squared_bpr` * | dimensionless | R² of the BPR PSD-decay fit |
+| `decay_n_peaks_bpr` * | count | Number of periodic peaks detected on the BPR PSD |
+
+The 7 band-power/RMS `*_bpr` columns were called `*_csd_diff1` before vintage `2026_W42`
+(`ephysatlas.data.read_features_from_disk` renames them via `data.LEGACY_FEATURE_RENAMES`)
+and used `sigma=1/3` (`A/m²`) prior to `2026_W52`. The 11 FOOOF-on-BPR columns were added
+in `2026_W52`.
+
+### `csd` — `ModelCsdFeatures` (7 columns)
+
+Computed on the second spatial difference of the Cadzow-denoised LFP (current source
+density proper), scaled by tissue conductivity (`sigma=1/3 S/m`) and intercontact
+distance squared, so units are `A/m³`. With `CsdParams(scale=False)` they are raw
+differences in V and these units do not apply.
 
 | column | unit | description |
 |---|---|---|
@@ -110,17 +144,6 @@ conductivity and the intercontact distance, so their units are A/m³ and A/m². 
 | `psd_beta_csd` | dB rel. (A/m³)²/Hz | CSD power in 15 – 30 Hz |
 | `psd_gamma_csd` | dB rel. (A/m³)²/Hz | CSD power in 30 – 90 Hz |
 | `psd_lfp_csd` | dB rel. (A/m³)²/Hz | CSD power in 0 – 90 Hz |
-| `rms_lf_bpr` * | dB rel. A/m² | Root mean square of the bipolar-referenced (BPR) signal |
-| `psd_delta_bpr` * | dB rel. (A/m²)²/Hz | BPR power in 0 – 4 Hz |
-| `psd_theta_bpr` * | dB rel. (A/m²)²/Hz | BPR power in 4 – 10 Hz |
-| `psd_alpha_bpr` * | dB rel. (A/m²)²/Hz | BPR power in 8 – 12 Hz |
-| `psd_beta_bpr` * | dB rel. (A/m²)²/Hz | BPR power in 15 – 30 Hz |
-| `psd_gamma_bpr` * | dB rel. (A/m²)²/Hz | BPR power in 30 – 90 Hz |
-| `psd_lfp_bpr` * | dB rel. (A/m²)²/Hz | BPR power in 0 – 90 Hz |
-
-The `*_bpr` columns were called `*_csd_diff1` before vintage `2026_W42`.
-`ephysatlas.data.read_features_from_disk` renames them when it reads an older table
-(`data.LEGACY_FEATURE_RENAMES`).
 
 ### `ap` — `ModelApFeatures` (3 columns)
 

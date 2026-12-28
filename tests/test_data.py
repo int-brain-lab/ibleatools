@@ -177,6 +177,17 @@ class TestProjectDataIO(unittest.TestCase):
         self.assertNotIn("acgs_3d", r)
         self.assertNotIn("acgs_3d_times", r)
 
+    def test_read_cells_features_without_stlfp(self):
+        agg_path = (
+            self.project_path
+            / "cells_aggregates"
+            / ephysatlas.data.CELLS_AGGREGATES_LABEL
+        )
+        (agg_path / "clusters_good.stlfp.npy").unlink()
+        r = ephysatlas.data.read_cells_features(self.project_path)
+        self.assertNotIn("stlfp", r)
+        self.assertEqual(r["stpc"].shape, (10, 1000))
+
     def test_read_cells_features_with_acgs_3d(self):
         agg_path = (
             self.project_path

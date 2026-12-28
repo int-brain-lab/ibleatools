@@ -975,6 +975,18 @@ def _validate_arrays_and_labels(arr_ap, arr_lf, geometry, fs_ap, fs_lf, channel_
     return channel_labels
 
 
+def _harmonise_present_stages(neuropixel_version):
+    """Return ``(present_ap, present_lf)`` filter stage dicts for ``ibldsp.harmonise``."""
+    from ibldsp.harmonise import DC_HIGHPASS, NP1_AP_HIGHPASS, NP1_LF_LOWPASS
+
+    if neuropixel_version in (1, "NHPlong"):
+        return (
+            {"dc_highpass": DC_HIGHPASS, "ap_highpass": NP1_AP_HIGHPASS},
+            {"dc_highpass": DC_HIGHPASS, "lf_lowpass": NP1_LF_LOWPASS},
+        )
+    return ({"dc_highpass": DC_HIGHPASS}, {"dc_highpass": DC_HIGHPASS})
+
+
 def destripe_ap_lf(
     raw_ap,
     raw_lf,
@@ -987,6 +999,7 @@ def destripe_ap_lf(
     lf_k_filter=False,
     nshank=1,
     skip_lf_destripe=False,
+    harmonise=False,
 ):
     """Destripe raw AP and LF snippets with ibldsp.
 
@@ -1010,10 +1023,26 @@ def destripe_ap_lf(
             been destriped/CAR'd/decimated upstream, so destriping isn't
             reapplied with geometry/timing assumptions designed for the native
             (un-decimated) LF rate.
+        harmonise (bool): Apply zero-phase NP1/NP2 analog filter harmonisation
+            (:func:`ibldsp.harmonise.harmonise`) to raw AP and LF before destriping.
 
     Returns:
         tuple[np.ndarray | None, np.ndarray | None]: ``(des_ap, des_lf)``.
     """
+    if harmonise:
+        from ibldsp.harmonise import TARGET_AP, TARGET_LF
+        from ibldsp.harmonise import harmonise as _harmonise
+
+        present_ap, present_lf = _harmonise_present_stages(neuropixel_version)
+        if raw_ap is not None:
+            raw_ap = _harmonise(
+                raw_ap, fs=fs_ap, present=present_ap, target=TARGET_AP
+            ).astype(raw_ap.dtype, copy=False)
+        if raw_lf is not None and not skip_lf_destripe:
+            raw_lf = _harmonise(
+                raw_lf, fs=fs_lf, present=present_lf, target=TARGET_LF
+            ).astype(raw_lf.dtype, copy=False)
+
     des_ap = None
     if raw_ap is not None:
         des_ap = ibldsp.voltage.destripe(
@@ -1056,6 +1085,8 @@ def compute_features_from_raw(
     scratch_dir=None,
     lf_k_filter=False,
     skip_lf_destripe=False,
+    harmonise=False,
+    bpr_only=False,
     feature_params=None,
     **kwargs,
 ):
@@ -1157,6 +1188,7 @@ def compute_features_from_raw(
         ap_k_filter=False,
         lf_k_filter=lf_k_filter,
         skip_lf_destripe=skip_lf_destripe,
+        harmonise=harmonise,
     )
 
     # rms_lf_no_car needs a second, no-CAR (k_filter=None) LF destripe of the raw
@@ -1168,7 +1200,12 @@ def compute_features_from_raw(
         lf_p = getattr(feature_params, "lf", None)
         compute_rms_no_car = bool(getattr(lf_p, "compute_rms_no_car", False))
     des_lf_no_car = None
-    if compute_rms_no_car and raw_lf is not None and not skip_lf_destripe:
+    if (
+        compute_rms_no_car
+        and raw_lf is not None
+        and not skip_lf_destripe
+        and not bpr_only
+    ):
         # A meaningful "no-CAR" variant only exists when this call is actually
         # destriping raw_lf; a skip_lf_destripe source has already had CAR
         # applied upstream (irreversibly), so there is nothing to recompute.
@@ -1180,6 +1217,7 @@ def compute_features_from_raw(
             channel_labels=channel_labels,
             neuropixel_version=neuropixel_version,
             lf_k_filter=None,
+            harmonise=harmonise,
         )
     logger.info("Destriped AP and LF data")
 
@@ -1194,6 +1232,7 @@ def compute_features_from_raw(
         features_to_compute=features_to_compute,
         output_dir=output_dir,
         scratch_dir=scratch_dir,
+        bpr_only=bpr_only,
         feature_params=feature_params,
         **kwargs,
     )
@@ -1210,6 +1249,7 @@ def compute_features_from_destriped(
     features_to_compute=None,
     output_dir=Path("."),
     scratch_dir=None,
+    bpr_only=False,
     feature_params=None,
     **kwargs,
 ):
@@ -1342,18 +1382,64 @@ def compute_features_from_destriped(
             waveforms_kwargs.update(dataclasses.asdict(wf_p))
         # ap typed params are a placeholder for now; keep today's kwargs.
 
-    # Define configuration for each feature type with their computation functions and parameters
-    feature_configs = {
-        "lf": {
+    # When bpr_only=True, convert des_lf upstream into Cadzow-denoised BPR and CSD
+    # once so that all LF features (including FOOOF / aperiodic decay) run directly
+    # on BPR and no raw LFP features are computed.
+    if (
+        bpr_only
+        and des_lf is not None
+        and any(f in features_to_compute for f in ("lf", "csd"))
+    ):
+        data_bpr, data_csd, fs_bpr = features.bpr_csd_from_lfp(
+            des_lf,
+            fs=fs_lf,
+            geometry=geometry,
+            decimate=csd_kwargs.get("decimate", 10),
+            scale=csd_kwargs.get("scale", True),
+            denoise=csd_kwargs.get("denoise", True),
+            cadzow_kwargs=csd_kwargs.get("cadzow_kwargs", None),
+        )
+
+        def _csd_from_precomputed():
+            b_bands = csd_kwargs.get("bands", None)
+            df_c = features.lf(data_csd, fs_bpr, bands=b_bands, decay_features=False)
+            df_c = df_c.rename(
+                columns={c: f"{c}_csd" for c in df_c.columns if c != "channel"}
+            )
+            df_b = features.lf(data_bpr, fs_bpr, bands=b_bands, decay_features=False)
+            df_b = df_b.rename(
+                columns={c: f"{c}_bpr" for c in df_b.columns if c != "channel"}
+            )
+            df_c = features.ModelCsdFeatures.validate(df_c)
+            df_b = features.ModelBprFeatures.validate(df_b)
+            return pd.concat([df_c, df_b.drop(columns=["channel"])], axis=1)
+
+        lf_config = {
+            "func": features.lf,
+            "args": {"data": data_bpr, "fs": fs_bpr},
+            "kwargs": lf_kwargs,
+        }
+        csd_config = {
+            "func": _csd_from_precomputed,
+            "args": {},
+            "kwargs": {},
+        }
+    else:
+        lf_config = {
             "func": features.lf,
             "args": {"data": des_lf, "fs": fs_lf},
             "kwargs": lf_kwargs,
-        },
-        "csd": {
+        }
+        csd_config = {
             "func": features.csd,
             "args": {"data": des_lf, "fs": fs_lf, "geometry": geometry},
             "kwargs": csd_kwargs,
-        },
+        }
+
+    # Define configuration for each feature type with their computation functions and parameters
+    feature_configs = {
+        "lf": lf_config,
+        "csd": csd_config,
         "ap": {
             "func": features.ap,
             "args": {

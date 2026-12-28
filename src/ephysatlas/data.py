@@ -897,7 +897,9 @@ def read_cells_features(path_project, label=CELLS_AGGREGATES_LABEL):
     -------
     dict
         Always present: df_clusters, df_clusters_good, acgs_log, acgs_log_times,
-        waveforms_peak, stpc, stlfp.
+        waveforms_peak, stpc.
+        Present if available on disk: stlfp (omitted on datasets without a separate LF
+        band, e.g. Neuropixels 2).
         Present only if downloaded with ``large_files=True``: waveforms, df_waveforms.
         Present only if downloaded with ``acg3d=True``: acgs_3d, acgs_3d_times.
 
@@ -917,8 +919,9 @@ def read_cells_features(path_project, label=CELLS_AGGREGATES_LABEL):
             path / "clusters.waveforms_peak.npy", mmap_mode="r"
         ).astype(np.float32),
         "stpc": np.load(path / "clusters_good.stpc.npy", mmap_mode="r"),
-        "stlfp": np.load(path / "clusters_good.stlfp.npy", mmap_mode="r"),
     }
+    if (path / "clusters_good.stlfp.npy").exists():
+        result["stlfp"] = np.load(path / "clusters_good.stlfp.npy", mmap_mode="r")
     if (path / "waveforms.voltage.npy").exists():
         result["waveforms"] = np.load(path / "waveforms.voltage.npy", mmap_mode="r")
         result["df_waveforms"] = pd.read_parquet(path / "waveforms.table.pqt")

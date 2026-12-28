@@ -967,13 +967,15 @@ def prepare_latest_cells_encoder_data(
             values_good=stpc_all,
             feature_name="stPC",
         )
-        if stpc.ndim != 2 or stpc.shape[1] != 1000:
-            raise ValueError(f"Expected stPC [N,1000], got {stpc.shape}")
+        if stpc.ndim != 2 or stpc.shape[1] not in (1000, 161):
+            raise ValueError(f"Expected stPC [N,1000] or [N,161], got {stpc.shape}")
 
-        # ephysatlas.cells.spike_triggered_population_coupling uses 1 ms bins
-        # from -0.5 s to +0.499 s. Crop by the physical time axis, not by
-        # hard-coded array positions, so the requested +/-80 ms window is explicit.
-        stpc_times_ms_full = np.arange(stpc.shape[1], dtype=np.float32) - 500.0
+        # Legacy 2026_W50 stPC (spike_triggered_population_coupling_windowed) has 1000
+        # 1 ms bins from -500 to +499 ms; 2026_W52+ (spike_triggered_population_coupling_df)
+        # has 161 1 ms bins from -80 to +80 ms. Crop by the physical time axis so the
+        # requested +/-stpc_window_ms window is explicit for both.
+        half_ms = 500.0 if stpc.shape[1] == 1000 else 80.0
+        stpc_times_ms_full = np.arange(stpc.shape[1], dtype=np.float32) - half_ms
         keep_stpc = (stpc_times_ms_full >= -float(stpc_window_ms)) & (
             stpc_times_ms_full <= float(stpc_window_ms)
         )
