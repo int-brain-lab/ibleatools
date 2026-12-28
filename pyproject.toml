@@ -53,6 +53,7 @@ lite = []
 # SDSC supercomputing-pipeline deps (luigi, iblscripts), plus a Jupyter kernel (ipykernel).
 full = [
     "dartsort>=0.5.25",
+    "torch<2.16", # dartsort<=0.5.35 calls torch.jit.script at import time, removed in torch 2.16
     "spikeinterface>=0.104.9",
     "hdbscan>=0.8.40",
     "h5py>=3.15.1", #Some dartsort error arises in the unit tests, if I don't fix this.

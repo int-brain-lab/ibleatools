@@ -5,20 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
 ### Added
-- Zero-phase NP1/NP2 analog filter harmonisation (`harmonise=True` on `destripe_ap_lf`, `compute_features_from_raw`, and `FeatureComputationOptions`) using `ibldsp.harmonise` (`ibl-neuropixel>=1.16.0`)
-- Upstream BPR-only extraction option (`bpr_only=True`) and `features.bpr_csd_from_lfp()` helper to compute FOOOF / spectral parameterization directly on Cadzow-denoised BPR (`*_bpr`)
-- `ModelBprFeatures` schema and `"raw_lf_bpr"` provenance group (`DEFAULT_FAC["raw_lf_bpr"] = 0.1`, `FEATURE_FAMILIES["BPR"]`), containing the 7 BPR band-power/RMS columns (extracted out of `ModelCsdFeatures`) and 11 FOOOF-on-BPR spectral parameterization columns (`aperiodic_*_bpr`, `decay_*_bpr`, `psd_residual_*_bpr`)
-- `unit_level_encoder.prepare_data` accepts both 1000-bin (`2026_W50`) and 161-bin (`2026_W52`, ±80 ms) `clusters_good.stpc.npy`
-- Documented `2026_W52` (harmonised NP1 + NP2, with explicit recommendation to drop raw LFP `ModelLfFeatures` for training) and `2026_W50` in `FEATURES_CHANGELOG.md`
+- Zero-phase NP1/NP2 analog filter harmonisation (`harmonise=True` on `destripe_ap_lf`, `compute_features_from_raw`, and `FeatureComputationOptions`) using `ibldsp.harmonise` (`ibl-neuropixel>=1.16.0`) (#201)
+- Upstream BPR-only extraction option (`bpr_only=True`) and `features.bpr_csd_from_lfp()` helper to compute FOOOF / spectral parameterization directly on Cadzow-denoised BPR (`*_bpr`) (#201)
+- `ModelBprFeatures` schema and `"raw_lf_bpr"` provenance group (`DEFAULT_FAC["raw_lf_bpr"] = 0.1`, `FEATURE_FAMILIES["BPR"]`), containing the 7 BPR band-power/RMS columns (extracted out of `ModelCsdFeatures`) and 11 FOOOF-on-BPR spectral parameterization columns (`aperiodic_*_bpr`, `decay_*_bpr`, `psd_residual_*_bpr`) (#201)
+- `unit_level_encoder.prepare_data` accepts both 1000-bin (`2026_W50`) and 161-bin (`2026_W52`, ±80 ms) `clusters_good.stpc.npy` (#201)
+- Documented `2026_W52` (harmonised NP1 + NP2, with explicit recommendation to drop raw LFP `ModelLfFeatures` for training) and `2026_W50` in `FEATURES_CHANGELOG.md` (#201)
 
 ### Changed
 - **Breaking (for BPR units & schema split):**
-  - `ModelCsdFeatures` now contains only the 7 second-difference `*_csd` columns (`A/m**3`); the 7 band-power/RMS `*_bpr` columns moved to `ModelBprFeatures` (still inherited by `ModelRawFeatures` and `ModelDenoisedFeatures`)
-  - BPR (`n=1`) now uses `sigma=1.0` in `current_source_density(..., n=1, sigma=1.0, scale=True)`, reporting the axial electric field along the probe in `V/m` (`dB rel. V/m`, `dB rel. (V/m)**2/Hz`) instead of `A/m**2` (`sigma=1/3`, a $+20\log_{10}(3) \approx +9.542\text{ dB}$ shift relative to `2026_W50`)
-- `ephysatlas.data.read_cells_features()` treats `clusters_good.stlfp.npy` as optional (omitted from `2026_W52` cell aggregates)
-- `features.lf()` scales Welch `nperseg` proportionally when `fs < 1000` Hz (preserving the ~0.82 s window at 250 Hz BPR/CSD rates)
-- Requires `ibl-neuropixel>=1.16.0`
+  - `ModelCsdFeatures` now contains only the 7 second-difference `*_csd` columns (`A/m**3`); the 7 band-power/RMS `*_bpr` columns moved to `ModelBprFeatures` (still inherited by `ModelRawFeatures` and `ModelDenoisedFeatures`) (#201)
+  - BPR (`n=1`) now uses `sigma=1.0` in `current_source_density(..., n=1, sigma=1.0, scale=True)`, reporting the axial electric field along the probe in `V/m` (`dB rel. V/m`, `dB rel. (V/m)**2/Hz`) instead of `A/m**2` (`sigma=1/3`, a $+20\log_{10}(3) \approx +9.542\text{ dB}$ shift relative to `2026_W50`) (#201)
+- `ephysatlas.data.read_cells_features()` treats `clusters_good.stlfp.npy` as optional (omitted from `2026_W52` cell aggregates) (#201)
+- `features.lf()` scales Welch `nperseg` proportionally when `fs < 1000` Hz (preserving the ~0.82 s window at 250 Hz BPR/CSD rates) (#201)
+- Requires `ibl-neuropixel>=1.16.0`; `[full]` extra caps `torch<2.16` until `dartsort` stops calling `torch.jit.script` at import time (#201)
 
 ## [1.1.1] - 2026-12-12
 
