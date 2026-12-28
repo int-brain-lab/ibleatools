@@ -25,13 +25,18 @@ aggregates/atlas/projects/{project}/
     ├── clusters.acgs_log.npy             log-binned ACGs, normalised by spike_count    (n_cells × 128) float16
     ├── acgs_log.times.npy                ACG bin centres, seconds                      (128,) float64
     ├── clusters.waveforms_peak.npy       peak-channel waveform per cell                (n_cells × 128) float16
-    ├── clusters_good.stpc.npy            population coupling                           (n_good × 1000) float16
+    ├── clusters_good.stpc.npy            population coupling                           (n_good × n_lags) float16
     ├── clusters_good.stlfp.npy           spike-triggered LFP                           (n_good × 250)  float16
     ├── clusters.acgs_3d.npy              firing-rate-decile × log-lag 3D ACG (~3.5 GB) (n_cells × 10 × 201) float16
     ├── acgs_3d.times.npy                 3D-ACG log-time bin centres, ms                (201,) float64
     ├── waveforms.voltage.npy             all neighbourhood traces (~8 GB)              (n_traces × 128) float16
     └── waveforms.table.pqt               pid / cluster_id / abs_channel index          (n_traces × 3)
 ```
+
+Two arrays differ between releases: `clusters_good.stpc.npy` has 1000 lags in `2026_W50` and
+161 (±80 ms) in `2026_W52`, and `clusters_good.stlfp.npy` is not in `2026_W52`. The average
+waveforms and their shape features are harmonised between probe generations in `2026_W52` only
+([features changelog](https://github.com/int-brain-lab/ibleatools/blob/main/FEATURES_CHANGELOG.md)).
 
 ### Row alignment
 
@@ -107,13 +112,15 @@ df_cells_good   = r["df_clusters_good"]  # good cells     (n_good × ~61)
 acgs_log        = r["acgs_log"]          # (n_cells × 128) float32 — sp/sp
 acgs_log_times  = r["acgs_log_times"]    # (128,) seconds
 waveforms_peak  = r["waveforms_peak"]    # (n_cells × 128) float32
-stpc            = r["stpc"]              # (n_good × 1000) float16 memmap
-stlfp           = r["stlfp"]             # (n_good × 250)  float16 memmap
+stpc            = r["stpc"]              # (n_good × 1000) float16 memmap, 161 lags in 2026_W52
 ```
 
-The optional arrays appear **only if you downloaded them**, so read them with `.get`:
+The optional arrays appear **only if the release has them and you downloaded them**, so read them with `.get`:
 
 ```python
+# not in 2026_W52
+stlfp        = r.get("stlfp")           # (n_good × 250) float16 memmap
+
 # present only with large_files=True
 waveforms    = r.get("waveforms")       # (n_traces × 128) float16 memmap — ~8 GB
 df_waveforms = r.get("df_waveforms")    # (n_traces × 3) — pid/cluster_id/abs_channel

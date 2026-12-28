@@ -941,6 +941,8 @@ def download_lfp_features(
 ):
     """Download the merged LFP-compressed HDF5 archive (lfpack v05) from AWS S3.
 
+    The v05 archives are currently not on S3, pending the next version (v06).
+
     The archive is a single multi-recording HDF5 file (lfpack format 2, produced by
     ``lfpack.merge_h5``) containing one top-level group per insertion (pid). Use
     :func:`read_lfp_features` to open a reader for a specific pid. Reading format 2

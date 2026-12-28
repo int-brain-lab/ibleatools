@@ -15,6 +15,9 @@ The published releases are the defaults of the download functions: features `202
 (`FEATURES_LABEL`), encoding volumes `2026_W50` (`VOLUMES_LABEL`) and cells aggregates
 `2026_W50` (`CELLS_AGGREGATES_LABEL`). The models are on the public Hugging Face Hub.
 
+The [features changelog](https://github.com/int-brain-lab/ibleatools/blob/main/FEATURES_CHANGELOG.md)
+lists the files of `2026_W50` and `2026_W52` with their size, SHA-1 and a short description.
+
 ## Folder layout
 
 ```text
@@ -31,13 +34,13 @@ aggregates/atlas/
 │
 ├── encoding_volumes/{project}/{label}/      ← 4-D CCF volume, one file per resolution
 │   ├── brainwide_ephys_atlas_50um.npz       (228 × 264 × 160 × N_features), ~300 MB
-│   ├── brainwide_ephys_atlas_50um.h5        the same volume, HDF5
+│   ├── brainwide_ephys_atlas_50um.h5        the same volume, HDF5 (not in every release)
 │   └── brainwide_ephys_edges_50um.npz       ephys edges (228 × 264 × 160 × 1), ~6 MB, 2026_W39 onwards
 │
 └── projects/{project}/                      ← per-project cell/LFP aggregates
-    ├── df_probe_details.pqt                 one row per probe insertion (with its subject)
     ├── histology_picks.json                 traced probe tracks (Alyx xyz_picks, µm), {pid: [[x, y, z], ...]}
-    ├── cells_aggregates/{year_Www}/          ← versioned release, e.g. 2026_W50 
+    ├── cells_aggregates/{year_Www}/          ← versioned release, e.g. 2026_W50
+    │   ├── df_probe_details.pqt             one row per probe insertion (with its subject)
     │   ├── clusters.table.pqt               all cells (n_cells × ~65)
     │   ├── clusters_good.table.pqt          QC-passing cells (n_good × ~65)
     │   ├── clusters.acgs_log.npy            log-binned ACGs, normalised  (n_cells × 128) float16
@@ -45,15 +48,15 @@ aggregates/atlas/
     │   ├── clusters.waveforms_peak.npy      peak-channel waveform        (n_cells × 128) float16
     │   ├── clusters.acgs_3d.npy             3-D ACG (~3.5 GB)            (n_cells × 10 × 201) float16
     │   ├── acgs_3d.times.npy                3-D ACG log-time centres, ms (201,) float64
-    │   ├── clusters_good.stpc.npy           population coupling                  (n_good × 1000) float16
-    │   ├── clusters_good.stlfp.npy          spike-triggered LFP                  (n_good × 250)  float16
+    │   ├── clusters_good.stpc.npy           population coupling                  (n_good × n_lags) float16, 1000 lags in 2026_W50, 161 in 2026_W52
+    │   ├── clusters_good.stlfp.npy          spike-triggered LFP                  (n_good × 250)  float16, not in 2026_W52
     │   ├── waveforms.voltage.npy            neighbourhood traces (~8 GB)         (n_traces × 128) float16
     │   └── waveforms.table.pqt              pid/cluster_id/abs_channel index     (n_traces × 3)
-    └── lfp_aggregates/                      ← merged LFP archives, one group per pid (lfpack ≥ 1.0)
-        ├── lf_compressed_v05_a14_small_all.h5     small   (ε=100, α=14)   ~15 GB
-        ├── lf_compressed_v05_a07_default_all.h5   default (ε=100, α=7)    ~30 GB
-        └── lf_compressed_v05_a2p5_fine_all.h5     fine    (ε=100, α=2.5)  ~64 GB
+    └── lfp_aggregates/                      ← merged LFP archives, one group per pid (currently not on S3)
 ```
+
+The compressed LFP archives (v05) are currently not on S3, pending the next version (v06): see
+[Load compressed LFP](../how-to/load-lfp-features.qmd).
 
 ### The `agg_full/` contents changed over time
 
@@ -63,7 +66,8 @@ Verified by listing the bucket. Code that hardcodes a filename should account fo
 |---|---|
 | `2024_W50` and earlier | `channels.pqt`, `channels_labels.pqt`, `probes.pqt`, `raw_ephys_features.pqt`, `raw_ephys_features_denoised.pqt` |
 | `2025_W28` | `channels.pqt`, `raw_ephys_features.pqt`, `raw_ephys_features_denoised.pqt` |
-| `2025_W39` onward | `channels.pqt`, `raw_ephys_features.pqt`, `raw_ephys_features_denoised.pqt`, `df_all_cols_merged.pqt`, `snippets_df.pqt` |
+| `2025_W39` to `2026_W50` | `channels.pqt`, `raw_ephys_features.pqt`, `raw_ephys_features_denoised.pqt`, `df_all_cols_merged.pqt`, `snippets_df.pqt` |
+| `2026_W52` | `channels.pqt`, `raw_ephys_features_denoised.pqt` |
 
 The file names stayed the same from `2026_W39` on, but their contents changed. Those
 tables are computed with `ephysatlas` 0.9.0 (recorded in `snippets_df.pqt`):
@@ -140,11 +144,11 @@ rather than assuming.
 | [`download_tables`](../api/data.download_tables.qmd) | `features/{project}/{label}/agg_full/` |
 | [`download_encoding_volume`](../api/data.download_encoding_volume.qmd) | `encoding_volumes/{project}/{label}/` |
 | [`download_edges_volume`](../api/data.download_edges_volume.qmd) | `encoding_volumes/{project}/{label}/` (`brainwide_ephys_edges_*`) |
-| [`download_probe_details`](../api/data.download_probe_details.qmd) | `projects/{project}/df_probe_details.pqt` |
+| [`download_probe_details`](../api/data.download_probe_details.qmd) | `projects/{project}/cells_aggregates/{label}/df_probe_details.pqt` |
 | [`download_histology_picks`](../api/data.download_histology_picks.qmd) | `projects/{project}/histology_picks.json` |
 | [`download_cells_features`](../api/data.download_cells_features.qmd) | `projects/{project}/cells_aggregates/{label}/` |
 | [`download_project_data`](../api/data.download_project_data.qmd) | probe details + cell aggregates (convenience wrapper) |
-| [`download_lfp_features`](../api/data.download_lfp_features.qmd) | `projects/{project}/lfp_aggregates/` |
+| [`download_lfp_features`](../api/data.download_lfp_features.qmd) | `projects/{project}/lfp_aggregates/` (currently not on S3) |
 
 ## Read functions
 
