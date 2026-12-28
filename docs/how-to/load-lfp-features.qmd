@@ -9,8 +9,10 @@ entire LFP trace for every insertion (release **v05**, 1099 insertions), at thre
 Unlike the [cells aggregates](load-cells-features.qmd), which hold short per-cell
 snippets, these are the **whole recording**, decompressed on demand.
 
-::: {.callout-note}
-These aggregates are on the **public** IBL S3 bucket and download without an account.
+::: {.callout-warning}
+The v05 archives are **currently not on S3**, pending the next version (v06), so
+`download_lfp_features` cannot fetch them. The rest of this guide applies to archives you
+already have locally.
 :::
 
 ::: {.callout-note}
@@ -92,7 +94,7 @@ print(sr.nc, sr.fs)      # channel count, sample rate (Hz)
 
 `read_lfp_features` returns an `lfpack.LFPackReader`, a **drop-in replacement for
 `spikeglx.Reader`**. Slicing decompresses only the chunks you ask for, so the full
-recording never enters memory — the 21.5 GB default archive is usable on a laptop.
+recording never enters memory — the ~30 GB default archive is usable on a laptop.
 
 ## Reducing what you read
 
@@ -142,7 +144,7 @@ options = FeatureComputationOptions(
 )
 
 calc = LFPackFeatureCalculator(
-    local_path / project / "lfp_aggregates" / "lf_compressed_v04_a07_default_all.h5",
+    local_path / project / "lfp_aggregates" / "lf_compressed_v05_a07_default_all.h5",
     recording=pid,   # the archive holds every recording: pick one by its pid
 )
 df = calc.compute_denoised_features(
