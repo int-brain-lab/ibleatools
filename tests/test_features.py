@@ -22,11 +22,37 @@ print(f"Torch number of threads = {torch.get_num_threads()}")
 
 class TestFeatureSets(unittest.TestCase):
     def test_sets(self):
-        # 53/36 + spatial_spread_um/slowness_s_per_m (#123) and their per-channel
-        # standard deviations (#127) = 57/40
-        self.assertEqual(len(ephysatlas.features.voltage_features_set("all")), 57)
+        # 57 + 11 FOOOF-on-BPR columns in ModelBprFeatures = 68
+        self.assertEqual(len(ephysatlas.features.voltage_features_set("all")), 68)
         self.assertEqual(len(ephysatlas.features.voltage_features_set(["raw_ap"])), 3)
+        self.assertEqual(
+            len(ephysatlas.features.voltage_features_set(["raw_lf_csd"])), 7
+        )
+        self.assertEqual(
+            len(ephysatlas.features.voltage_features_set(["raw_lf_bpr"])), 18
+        )
         self.assertEqual(len(ephysatlas.features.voltage_features_set()), 40)
+
+    def test_bpr_extracted_from_csd(self):
+        csd_cols = set(ephysatlas.features.ModelCsdFeatures.to_schema().columns)
+        bpr_cols = set(ephysatlas.features.ModelBprFeatures.to_schema().columns)
+        self.assertFalse(any(c.endswith("_bpr") for c in csd_cols))
+        self.assertTrue(all(c.endswith("_bpr") for c in bpr_cols))
+        self.assertEqual(len(csd_cols), 7)
+        self.assertEqual(len(bpr_cols), 18)
+        # ModelBprFeatures mirrors ModelLfFeatures (minus rms_lf_no_car) with _bpr suffix
+        lf_cols = set(ephysatlas.features.ModelLfFeatures.to_schema().columns) - {
+            "rms_lf_no_car"
+        }
+        self.assertEqual({f"{c}_bpr" for c in lf_cols}, bpr_cols)
+        # Both ModelRawFeatures and ModelDenoisedFeatures include all BPR columns
+        self.assertTrue(
+            bpr_cols <= set(ephysatlas.features.ModelRawFeatures.to_schema().columns)
+        )
+        self.assertTrue(
+            bpr_cols
+            <= set(ephysatlas.features.ModelDenoisedFeatures.to_schema().columns)
+        )
 
 
 class TestLFPFeatures(unittest.TestCase):
@@ -34,14 +60,31 @@ class TestLFPFeatures(unittest.TestCase):
         self.data_lf = np.load(FIXTURE_PATH / "lf_destriped.npy").astype(np.float32)
 
     def test_csd(self):
-        df = ephysatlas.features.csd(
-            self.data_lf, fs=2500, geometry=neuropixel.trace_header(version=1)
-        )
+        geom = neuropixel.trace_header(version=1)
+        df = ephysatlas.features.csd(self.data_lf, fs=2500, geometry=geom)
         self.assertTrue(df.shape[0] == self.data_lf.shape[0])
         self.assertIn("rms_lf_bpr", df.columns)
         self.assertFalse(any("diff1" in c for c in df.columns))
         # the PSD decay fit is for the raw LF only, not the CSD / BPR traces
         self.assertFalse(any(c.startswith(DECAY_PREFIXES) for c in df.columns))
+        # BPR uses sigma=1.0 (axial electric field, V/m), so it is 3x larger than
+        # sigma=1/3 (+20*log10(3) dB on PSDs) while CSD keeps sigma=1/3 (A/m**3).
+        bpr_meta = ephysatlas.features.ModelBprFeatures.to_schema().columns
+        self.assertEqual(bpr_meta["rms_lf_bpr"].metadata["raw_unit"], "V/m")
+        self.assertEqual(
+            bpr_meta["psd_lfp_bpr"].metadata["raw_unit"], "dB rel. (V/m)**2/Hz"
+        )
+        data_bpr, data_csd, _ = ephysatlas.features.bpr_csd_from_lfp(
+            self.data_lf, fs=2500, geometry=geom, decimate=1, denoise=False
+        )
+        ref_bpr_sigma1 = ibldsp.voltage.current_source_density(
+            self.data_lf, h=geom, n=1, sigma=1.0, scale=True
+        )
+        np.testing.assert_allclose(data_bpr, ref_bpr_sigma1)
+        ref_csd_sigma_third = ibldsp.voltage.current_source_density(
+            self.data_lf, h=geom, n=2, sigma=1 / 3, scale=True
+        )
+        np.testing.assert_allclose(data_csd, ref_csd_sigma_third)
 
     def test_cadzow_lfp_kwargs(self):
         # NP1 checkerboard: full grid + shrinkage 2.25, NP2 fills its grid: shrinkage 1.22
@@ -62,12 +105,12 @@ class TestLFPFeatures(unittest.TestCase):
 
     def test_legacy_feature_renames(self):
         renames = ephysatlas.data.LEGACY_FEATURE_RENAMES
-        bpr_columns = [
+        bpr_band_columns = [
             c
-            for c in ephysatlas.features.ModelCsdFeatures.to_schema().columns
-            if c.endswith("_bpr")
+            for c in ephysatlas.features.ModelBprFeatures.to_schema().columns
+            if c.endswith("_bpr") and not c.startswith(DECAY_PREFIXES)
         ]
-        self.assertEqual(sorted(renames.values()), sorted(bpr_columns))
+        self.assertEqual(sorted(renames.values()), sorted(bpr_band_columns))
 
     def test_lf(self):
         df = ephysatlas.features.lf(self.data_lf, fs=2500)

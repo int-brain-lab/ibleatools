@@ -104,6 +104,7 @@ class DestripeOptions:
     ap_k_filter: bool = False
     neuropixel_version: int | None = None
     nshank: int = 1
+    harmonise: bool = False
 
 
 @dataclass(frozen=True)
@@ -304,6 +305,8 @@ class FeatureComputationOptions:
     require_trajectory: bool = False
     lf_k_filter: bool | None = False
     skip_lf_destripe: bool = False
+    harmonise: bool = False
+    bpr_only: bool = False
     channel_labels: np.ndarray | None = None
     feature_params: FeatureParams | Mapping | None = None
     extra_kwargs: Mapping[str, Any] = field(default_factory=dict)

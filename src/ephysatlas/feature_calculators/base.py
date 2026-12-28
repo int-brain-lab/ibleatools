@@ -202,6 +202,7 @@ class BaseFeatureCalculator(abc.ABC):
             ap_k_filter=options.ap_k_filter,
             lf_k_filter=options.lf_k_filter,
             nshank=options.nshank,
+            harmonise=options.harmonise,
         )
 
         return DestripedSnippet(
@@ -275,6 +276,8 @@ class BaseFeatureCalculator(abc.ABC):
                 "duration_lf": float(window.duration_lf),
                 "neuropixel_version": self.neuropixel_version,
                 "lf_k_filter": options.lf_k_filter,
+                "harmonise": options.harmonise,
+                "bpr_only": options.bpr_only,
             },
         )
         log_reproduction_command(provenance)
@@ -303,6 +306,8 @@ class BaseFeatureCalculator(abc.ABC):
             scratch_dir=options.scratch_dir,
             lf_k_filter=options.lf_k_filter,
             skip_lf_destripe=options.skip_lf_destripe,
+            harmonise=options.harmonise,
+            bpr_only=options.bpr_only,
             feature_params=options.feature_params,
             **kwargs,
         )

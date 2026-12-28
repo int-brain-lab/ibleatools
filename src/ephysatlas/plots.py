@@ -729,6 +729,7 @@ def plot_features_distributions(df_features, x_list=None, title=""):
 # raw waveform columns and the spike-shape columns that replace them in denoised tables
 FEATURE_FAMILIES = {
     "LF": [ephysatlas.features.ModelLfFeatures],
+    "BPR": [ephysatlas.features.ModelBprFeatures],
     "CSD": [ephysatlas.features.ModelCsdFeatures],
     "AP": [ephysatlas.features.ModelApFeatures],
     "Spikes": [

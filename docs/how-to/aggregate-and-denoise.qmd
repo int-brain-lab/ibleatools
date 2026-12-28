@@ -243,8 +243,8 @@ probe. Use the wrapper unless you have a reason not to. Neither remaps the wavef
 columns; `apply_waveform_remap` does.
 
 The denoising strength `fac` defaults to one factor per feature group,
-`ephysatlas.features.DEFAULT_FAC`: `0.1` for `raw_ap`, `raw_lf` and `raw_lf_csd`, and `3`
-for `waveforms`. Pass a scalar to apply one factor to every group, or a dict to override
+`ephysatlas.features.DEFAULT_FAC`: `0.1` for `raw_ap`, `raw_lf`, `raw_lf_bpr` and
+`raw_lf_csd`, and `3` for `waveforms`. Pass a scalar to apply one factor to every group, or a dict to override
 some groups (the others then default to `1`). Changing it changes the features a model
 sees, so keep the default unless you are re-training.
 
